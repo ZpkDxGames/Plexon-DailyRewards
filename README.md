@@ -44,7 +44,6 @@ The bundled tracks are `default`, `vip`, and `premium`.
 - Optional: PlaceholderAPI 2.12.3+
 - Optional: Vault and/or LuckPerms for primary-group lookup
 
-The plugin declares `api-version: '26.2'`; older Paper versions will not load it.
 
 ## Installation
 
@@ -235,30 +234,6 @@ when the tier's reward calendar enters a new month; no cleanup scan is required.
 - Keep `storage.file` inside the plugin folder and do not edit it while running.
 - `DROP` puts overflow at the player's feet; `CANCEL` refuses a claim that will
   not fit.
-
-## Developer API
-
-Listen to:
-
-- `DailyRewardClaimEvent` — synchronous and cancellable, before persistence
-- `DailyRewardClaimedEvent` — synchronous, after persistence and delivery
-
-Both expose the player, tier ID, reward day, and forced-claim flag.
-
-## Building
-
-```bash
-mvn clean package
-```
-
-or:
-
-```bash
-gradle build
-```
-
-The project targets Java 25, Paper API `26.2.build.65-beta`, and uses
-PlaceholderAPI only as a provided/compile-only dependency.
 
 ## Plexon family
 
