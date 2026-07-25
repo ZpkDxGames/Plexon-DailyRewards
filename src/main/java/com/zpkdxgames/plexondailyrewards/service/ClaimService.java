@@ -14,9 +14,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public final class ClaimService {
     private final PlexonDailyRewardsPlugin plugin;
@@ -26,6 +30,8 @@ public final class ClaimService {
     private final RewardService rewards;
     private final DailyClock clock;
     private final Set<ClaimKey> pending = ConcurrentHashMap.newKeySet();
+    private volatile Consumer<UUID> cacheInvalidator = ignored -> {
+    };
 
     public ClaimService(
             PlexonDailyRewardsPlugin plugin,
@@ -54,6 +60,32 @@ public final class ClaimService {
             CommandSender initiator
     ) {
         return claim(player, tier, true, forcedDay, initiator);
+    }
+
+    public int claimAll(Player player) {
+        int started = 0;
+        for (TierDefinition tier : tierResolver.eligibleTiers(player)) {
+            int day = nextClaimDay(player, tier);
+            if (claimedToday(player, tier)
+                    || isPending(player, tier)
+                    || tier.reward(day) == null) {
+                continue;
+            }
+            if (claim(player, tier)) {
+                started++;
+            }
+        }
+        if (started == 0) {
+            text.send(player, "nothing-to-claim");
+        } else {
+            text.send(player, "claim-all-started", "count", Integer.toString(started));
+        }
+        return started;
+    }
+
+    public void setCacheInvalidator(Consumer<UUID> invalidator) {
+        cacheInvalidator = invalidator == null ? ignored -> {
+        } : invalidator;
     }
 
     public ClaimProgress progress(Player player, TierDefinition tier) {
@@ -98,20 +130,24 @@ public final class ClaimService {
         return pending.contains(new ClaimKey(player.getUniqueId(), tier.id()));
     }
 
+    public int pendingCount() {
+        return pending.size();
+    }
+
     private boolean claim(
             Player player,
             TierDefinition tier,
             boolean forced,
             Integer forcedDay,
-            CommandSender initiator
+        CommandSender initiator
     ) {
         if (!forced && !tierResolver.isEligible(player, tier)) {
-            text.send(player, "no-eligible-tier");
+            sendTierMessage(player, player, "no-eligible-tier", tier);
             return false;
         }
         ClaimKey key = new ClaimKey(player.getUniqueId(), tier.id());
         if (!pending.add(key)) {
-            text.send(player, "claim-pending");
+            sendTierMessage(player, player, "claim-pending", tier);
             return false;
         }
 
@@ -122,7 +158,7 @@ public final class ClaimService {
                 : previous;
         if (!forced && current.claimedOn(today)) {
             pending.remove(key);
-            text.send(player, "already-claimed", "tier", tier.id());
+            sendTierMessage(player, player, "already-claimed", tier);
             return false;
         }
 
@@ -131,20 +167,30 @@ public final class ClaimService {
         if (reward == null) {
             pending.remove(key);
             if (!forced && day > tier.cycleLength()) {
-                text.send(player, "cycle-complete", "tier", tier.id());
+                sendTierMessage(player, player, "cycle-complete", tier);
             } else {
-                text.send(
+                sendTierMessage(
+                        player,
                         player,
                         "invalid-day",
+                        tier,
                         "day", Integer.toString(day),
                         "days", Integer.toString(tier.cycleLength())
                 );
             }
             return false;
         }
-        if (!rewards.canReceive(player, tier, reward)) {
+        ClaimProgress replacement = current.claim(
+                today,
+                day,
+                tier.cycleLength(),
+                tier.calendar().cycleAfterLastDay(),
+                player.getName(),
+                clock.currentTimeMillis()
+        );
+        if (!rewards.canReceive(player, tier, reward, replacement)) {
             pending.remove(key);
-            text.send(player, "inventory-full");
+            sendTierMessage(player, player, "inventory-full", tier);
             return false;
         }
 
@@ -155,23 +201,17 @@ public final class ClaimService {
             return false;
         }
 
-        ClaimProgress replacement = current.claim(
-                today,
-                day,
-                tier.cycleLength(),
-                tier.calendar().cycleAfterLastDay(),
-                player.getName(),
-                clock.currentTimeMillis()
-        );
         if (!storage.compareAndSet(key, previous, replacement)) {
             pending.remove(key);
-            text.send(player, "claim-pending");
+            sendTierMessage(player, player, "claim-pending", tier);
             return false;
         }
+        cacheInvalidator.accept(player.getUniqueId());
 
         storage.persist(replacement).whenComplete((ignored, failure) ->
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     pending.remove(key);
+                    cacheInvalidator.accept(player.getUniqueId());
                     if (failure != null) {
                         storage.rollbackIfCurrent(key, replacement, previous);
                         plugin.getLogger().severe(
@@ -179,12 +219,13 @@ public final class ClaimService {
                                         + ": " + rootMessage(failure)
                         );
                         if (player.isOnline()) {
-                            text.send(player, "claim-storage-failed");
+                            sendTierMessage(player, player, "claim-storage-failed", tier);
                         }
                         return;
                     }
                     if (!player.isOnline()) {
                         storage.rollbackIfCurrent(key, replacement, previous);
+                        cacheInvalidator.accept(player.getUniqueId());
                         storage.persistRollback(key, previous).exceptionally(rollbackFailure -> {
                             plugin.getLogger().severe(
                                     "Could not roll back a disconnected player's reward claim: "
@@ -195,19 +236,21 @@ public final class ClaimService {
                         return;
                     }
                     try {
-                        rewards.grant(player, tier, reward);
-                        text.send(
+                        rewards.grant(player, tier, reward, replacement);
+                        sendTierMessage(
+                                player,
                                 player,
                                 "claim-success",
-                                "tier", tier.id(),
+                                tier,
                                 "day", Integer.toString(day)
                         );
                         if (forced && initiator != player) {
-                            text.send(
+                            sendTierMessage(
                                     initiator,
+                                    player,
                                     "force-success",
+                                    tier,
                                     "player", player.getName(),
-                                    "tier", tier.id(),
                                     "day", Integer.toString(day)
                             );
                         }
@@ -236,6 +279,47 @@ public final class ClaimService {
             return 1;
         }
         return progress.nextDay();
+    }
+
+    private void sendTierMessage(
+            CommandSender recipient,
+            Player subject,
+            String path,
+            TierDefinition tier,
+            String... additional
+    ) {
+        if (additional.length % 2 != 0) {
+            throw new IllegalArgumentException("Placeholder values must be key/value pairs");
+        }
+        ClaimProgress progress = progress(subject, tier);
+        int nextDay = nextClaimDay(subject, tier);
+        boolean claimedToday = claimedToday(subject, tier);
+        boolean claimPending = isPending(subject, tier);
+        Map<String, String> plain = new LinkedHashMap<>(text.placeholders(
+                "player", subject.getName(),
+                "player_name", subject.getName(),
+                "uuid", subject.getUniqueId().toString(),
+                "player_uuid", subject.getUniqueId().toString(),
+                "world", subject.getWorld().getName(),
+                "tier", tier.id(),
+                "tier_id", tier.id(),
+                "day", Integer.toString(nextDay),
+                "next_day", Integer.toString(nextDay),
+                "cycle_days", Integer.toString(tier.cycleLength()),
+                "last_claimed_day", Integer.toString(progress.lastClaimedDay()),
+                "streak", Integer.toString(progress.streak()),
+                "total_claims", Long.toString(progress.totalClaims()),
+                "claimed_today", claimedToday ? "yes" : "no",
+                "pending", claimPending ? "yes" : "no",
+                "timezone", tier.calendar().zoneId().getId(),
+                "reset_hour", Integer.toString(tier.calendar().resetHour())
+        ));
+        for (int index = 0; index < additional.length; index += 2) {
+            plain.put(additional[index], additional[index + 1]);
+        }
+        Map<String, String> parsed = new LinkedHashMap<>(tier.placeholders());
+        parsed.put("tier_display", tier.displayName());
+        text.send(recipient, path, Map.copyOf(plain), Map.copyOf(parsed));
     }
 
     private static String rootMessage(Throwable throwable) {

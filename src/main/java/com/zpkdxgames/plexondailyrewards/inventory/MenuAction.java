@@ -5,6 +5,8 @@ public enum MenuAction {
     NEXT_PAGE,
     PREVIOUS_TIER,
     NEXT_TIER,
+    REFRESH,
+    CLAIM_ALL,
     AUTHOR,
     GITHUB,
     BACK

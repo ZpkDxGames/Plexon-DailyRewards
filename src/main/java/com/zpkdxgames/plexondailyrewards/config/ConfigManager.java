@@ -10,6 +10,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import net.kyori.adventure.text.minimessage.tag.standard.StandardTags;
 
 import java.io.File;
 import java.io.IOException;
@@ -22,16 +23,58 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 public final class ConfigManager {
     private static final Pattern TIER_ID = Pattern.compile("[a-z0-9_-]{1,48}");
+    private static final Pattern PLACEHOLDER_ID = Pattern.compile("[a-z0-9_-]{1,48}");
     private static final List<String> BUNDLED_TIERS = List.of("default", "vip", "premium");
+    private static final Set<String> RESERVED_PLACEHOLDERS = Set.of(
+            "prefix",
+            "plugin",
+            "version",
+            "author",
+            "github",
+            "player",
+            "player_name",
+            "player_display_name",
+            "player_uuid",
+            "uuid",
+            "world",
+            "group",
+            "online_players",
+            "max_players",
+            "tier",
+            "tier_id",
+            "tier_name",
+            "tier_display",
+            "eligible_tiers",
+            "available_tiers",
+            "day",
+            "next_day",
+            "cycle_days",
+            "last_claimed_day",
+            "streak",
+            "total_claims",
+            "claimed_today",
+            "available",
+            "pending",
+            "status",
+            "timezone",
+            "reset_hour",
+            "reset_time",
+            "time_until_reset",
+            "records",
+            "page",
+            "pages"
+    );
 
     private final PlexonDailyRewardsPlugin plugin;
     private volatile FileConfiguration root = new YamlConfiguration();
     private volatile Map<String, TierDefinition> tiers = Map.of();
+    private volatile Map<String, String> customPlaceholders = Map.of();
 
     public ConfigManager(PlexonDailyRewardsPlugin plugin) {
         this.plugin = plugin;
@@ -53,12 +96,15 @@ public final class ConfigManager {
         try {
             FileConfiguration nextRoot = loadYaml(new File(plugin.getDataFolder(), "config.yml"));
             validateRoot(nextRoot);
+            Map<String, String> nextCustomPlaceholders =
+                    parseCustomPlaceholders(nextRoot, "text.custom-placeholders", "root config");
             Map<String, TierDefinition> nextTiers = loadTiers(nextRoot);
             if (nextTiers.isEmpty()) {
                 throw new IllegalArgumentException("No enabled, valid tiers were found in the tiers folder");
             }
             root = nextRoot;
             tiers = Map.copyOf(nextTiers);
+            customPlaceholders = nextCustomPlaceholders;
             return true;
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException exception) {
             plugin.getLogger().severe("Could not load Plexon DailyRewards configuration: " + exception.getMessage());
@@ -118,6 +164,10 @@ public final class ConfigManager {
             return new IconDefinition("BARRIER", 1, "", "", "<red>Missing icon", List.of(), null, false);
         }
         return parseIcon(section);
+    }
+
+    public Map<String, String> customPlaceholders() {
+        return customPlaceholders;
     }
 
     private Map<String, TierDefinition> loadTiers(FileConfiguration nextRoot)
@@ -185,6 +235,13 @@ public final class ConfigManager {
         );
         ConfigurationSection menuIconSection = requireSection(config, "gui.menu-icon", id);
         IconDefinition menuIcon = parseIcon(menuIconSection);
+        Map<String, String> customPlaceholders =
+                parseCustomPlaceholders(config, "placeholders", "tier '" + id + "'");
+        Map<String, String> combinedPlaceholders = new LinkedHashMap<>(
+                parseCustomPlaceholders(nextRoot, "text.custom-placeholders", "root config")
+        );
+        combinedPlaceholders.putAll(customPlaceholders);
+        validatePlaceholderCycles(combinedPlaceholders, "tier '" + id + "'");
 
         ConfigurationSection rewardsSection = requireSection(config, "rewards", id);
         NavigableMap<Integer, RewardDefinition> rewards = new TreeMap<>();
@@ -224,6 +281,7 @@ public final class ConfigManager {
                 calendar,
                 inventoryTitle,
                 menuIcon,
+                customPlaceholders,
                 rewards
         );
     }
@@ -290,8 +348,10 @@ public final class ConfigManager {
 
     private void validateRoot(FileConfiguration candidate) {
         int version = candidate.getInt("config-version", -1);
-        if (version != 1) {
-            throw new IllegalArgumentException("Unsupported config-version " + version + " (expected 1)");
+        if (version < 1 || version > 2) {
+            throw new IllegalArgumentException(
+                    "Unsupported config-version " + version + " (expected 1 or 2)"
+            );
         }
         try {
             ZoneId.of(candidate.getString("settings.timezone", "UTC"));
@@ -319,6 +379,75 @@ public final class ConfigManager {
                 .toUpperCase(Locale.ROOT);
         if (!List.of("HIGHEST_ONLY", "ALL_ELIGIBLE").contains(access)) {
             throw new IllegalArgumentException("Unknown tier-selection.access-mode '" + access + "'");
+        }
+        Map<String, String> customPlaceholders =
+                parseCustomPlaceholders(candidate, "text.custom-placeholders", "root config");
+        validatePlaceholderCycles(customPlaceholders, "root config");
+    }
+
+    private Map<String, String> parseCustomPlaceholders(
+            ConfigurationSection configuration,
+            String path,
+            String owner
+    ) {
+        ConfigurationSection section = configuration.getConfigurationSection(path);
+        if (section == null) {
+            return Map.of();
+        }
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String configuredKey : section.getKeys(false)) {
+            String key = configuredKey.toLowerCase(Locale.ROOT);
+            if (!configuredKey.equals(key) || !PLACEHOLDER_ID.matcher(key).matches()) {
+                throw new IllegalArgumentException(
+                        owner + " has invalid custom placeholder name '" + configuredKey + "'"
+                );
+            }
+            if (RESERVED_PLACEHOLDERS.contains(key) || StandardTags.defaults().has(key)) {
+                throw new IllegalArgumentException(
+                        owner + " custom placeholder '" + key + "' uses a reserved MiniMessage tag"
+                );
+            }
+            if (!section.isString(configuredKey)) {
+                throw new IllegalArgumentException(
+                        owner + " custom placeholder '" + key + "' must be a string"
+                );
+            }
+            values.put(key, section.getString(configuredKey, ""));
+        }
+        return Map.copyOf(values);
+    }
+
+    private static void validatePlaceholderCycles(Map<String, String> placeholders, String owner) {
+        for (String key : placeholders.keySet()) {
+            detectPlaceholderCycle(key, placeholders, new java.util.LinkedHashSet<>(), owner);
+        }
+    }
+
+    private static void detectPlaceholderCycle(
+            String key,
+            Map<String, String> placeholders,
+            java.util.LinkedHashSet<String> path,
+            String owner
+    ) {
+        if (!path.add(key)) {
+            throw new IllegalArgumentException(
+                    owner + " contains a custom-placeholder cycle: "
+                            + String.join(" -> ", path) + " -> " + key
+            );
+        }
+        String value = placeholders.getOrDefault(key, "");
+        java.util.regex.Matcher matcher =
+                Pattern.compile("<([a-z0-9_-]{1,48})(?::[^>]*)?>").matcher(value.toLowerCase(Locale.ROOT));
+        while (matcher.find()) {
+            String dependency = matcher.group(1);
+            if (placeholders.containsKey(dependency)) {
+                detectPlaceholderCycle(
+                        dependency,
+                        placeholders,
+                        new java.util.LinkedHashSet<>(path),
+                        owner
+                );
+            }
         }
     }
 

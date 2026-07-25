@@ -1,16 +1,16 @@
 name: PlexonDailyRewards
-version: '1.0.0'
+version: '1.1.0'
 main: com.zpkdxgames.plexondailyrewards.PlexonDailyRewardsPlugin
 description: Customizable tier- and world-aware daily rewards for Paper servers.
 author: ZpkDxGames
 website: https://github.com/ZpkDxGames
 api-version: '26.2'
-softdepend: [Vault, LuckPerms]
+softdepend: [Vault, LuckPerms, PlaceholderAPI]
 
 commands:
   dailyrewards:
     description: Open and administer Plexon DailyRewards.
-    usage: /dailyrewards [open|claim|status|info|admin|preview|forceclaim|reset|reload|save]
+    usage: /dailyrewards [open|claim|claimall|status|placeholders|info|admin|preview|forceclaim|reset|reload|save|parse|diagnostics]
     aliases: [dailyreward, drewards, rewards]
     permission: plexondailyrewards.use
 
@@ -20,6 +20,12 @@ permissions:
     default: true
   plexondailyrewards.status:
     description: View your own reward status.
+    default: true
+  plexondailyrewards.claim-all:
+    description: Claim every currently available eligible reward track.
+    default: true
+  plexondailyrewards.placeholders:
+    description: Preview the player's current Plexon DailyRewards placeholder values.
     default: true
   plexondailyrewards.info:
     description: Open the author and plugin information page.
@@ -42,6 +48,12 @@ permissions:
   plexondailyrewards.save:
     description: Compact and durably save reward data.
     default: op
+  plexondailyrewards.parse:
+    description: Test a MiniMessage string with current custom and external placeholders.
+    default: op
+  plexondailyrewards.diagnostics:
+    description: View lightweight plugin diagnostics and integration status.
+    default: op
   plexondailyrewards.bypass-tier:
     description: Bypass tier eligibility checks.
     default: op
@@ -55,4 +67,6 @@ permissions:
       plexondailyrewards.reset: true
       plexondailyrewards.reload: true
       plexondailyrewards.save: true
+      plexondailyrewards.parse: true
+      plexondailyrewards.diagnostics: true
       plexondailyrewards.bypass-tier: true

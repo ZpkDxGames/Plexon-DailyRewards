@@ -8,6 +8,7 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -39,6 +40,15 @@ public final class ItemFactory {
     }
 
     public ItemStack create(IconDefinition definition, Map<String, String> placeholders) {
+        return create(definition, null, placeholders, Map.of());
+    }
+
+    public ItemStack create(
+            IconDefinition definition,
+            CommandSender viewer,
+            Map<String, String> placeholders,
+            Map<String, String> parsedPlaceholders
+    ) {
         Material material = Material.matchMaterial(definition.material());
         if (material == null || !material.isItem()) {
             material = Material.BARRIER;
@@ -47,10 +57,20 @@ public final class ItemFactory {
         ItemStack item = new ItemStack(material, amount);
         ItemMeta meta = item.getItemMeta();
         if (!definition.name().isBlank()) {
-            meta.displayName(text.component(definition.name(), placeholders));
+            meta.displayName(text.component(
+                    definition.name(),
+                    viewer,
+                    placeholders,
+                    parsedPlaceholders
+            ));
         }
         if (!definition.lore().isEmpty()) {
-            meta.lore(text.components(definition.lore(), placeholders));
+            meta.lore(text.components(
+                    definition.lore(),
+                    viewer,
+                    placeholders,
+                    parsedPlaceholders
+            ));
         }
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         if (definition.glow()) {

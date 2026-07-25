@@ -29,8 +29,12 @@ calendar:
   reset-on-missed-day: true
   cycle-after-last-day: true
 
+# Trusted MiniMessage fragments available while this tier is rendered.
+placeholders:
+  track_name: "<gradient:#55ff55:#00aaaa><bold>Survival</bold></gradient>"
+
 gui:
-  title: "<dark_gray>Daily Rewards <gray>• <green>Survival"
+  title: "<dark_gray>Daily Rewards <gray>• <track_name>"
   menu-icon:
     material: PLAYER_HEAD
     texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
@@ -99,7 +103,8 @@ Use `GROUP_OR_WORLD` or `GROUP_AND_WORLD` if the same track should also consider
 | `calendar.reset-hour` | Hour `0`–`23`, or `-1` to inherit |
 | `calendar.reset-on-missed-day` | Return to Day 1 after skipping a calendar day |
 | `calendar.cycle-after-last-day` | Repeat at Day 1 after the final reward |
-| `gui.title` | Reward inventory title |
+| `placeholders.<name>` | Tier-scoped trusted MiniMessage fragment |
+| `gui.title` | Reward inventory title; supports tier tags |
 | `gui.menu-icon` | Icon used by the admin tier browser |
 
 If `cycle-after-last-day` is `false`, the track remains completed after its last
@@ -136,15 +141,31 @@ as needed; the GUI paginates them using `gui.day-slots` from the root config.
 `texture` is applied only when `material: PLAYER_HEAD`. The configured texture
 takes precedence over `profile-name`.
 
-## Placeholders
+## MiniMessage and placeholders
 
-Tier GUI text, reward icons/items, commands, and messages support the relevant
-values from:
+Tier GUI text, reward icons/items, claim messages, sounds, and commands receive
+the current player, tier, reward day, streak, totals, calendar, group, world, and
+reset context.
 
-- `<player>` / `{player}` / `%player%`
-- `<uuid>` / `{uuid}` / `%uuid%`
-- `<tier>` / `{tier}` / `%tier%`
-- `<day>` / `{day}` / `%day%`
+MiniMessage text uses angle-bracket tags:
 
-Angle-bracket placeholders are intended for MiniMessage text. Braced and percent
-placeholders are intended for reward commands.
+```yaml
+name: "<track_name> <gold>Day <day>"
+lore:
+  - "<gray>Claimant: <white><player>"
+  - "<gray>Streak: <white><streak>"
+  - "<gray>Reset: <white><time_until_reset>"
+```
+
+Reward commands use `{name}` or `%name%`:
+
+```yaml
+commands:
+  - "[console] say {player} claimed {tier} Day {day}"
+  - "[console] eco give %player% 500"
+```
+
+Installed PlaceholderAPI expansions may also be used in both formatted text and
+commands. The full list, tier-scoped custom-tag rules, and
+`%plexondailyrewards_*%` output API are documented in
+[Placeholder and MiniMessage reference](PLACEHOLDERS.md).

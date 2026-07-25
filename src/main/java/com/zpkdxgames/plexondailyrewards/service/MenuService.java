@@ -10,6 +10,7 @@ import com.zpkdxgames.plexondailyrewards.model.ClaimStatus;
 import com.zpkdxgames.plexondailyrewards.model.IconDefinition;
 import com.zpkdxgames.plexondailyrewards.model.RewardDefinition;
 import com.zpkdxgames.plexondailyrewards.model.TierDefinition;
+import com.zpkdxgames.plexondailyrewards.placeholder.PlaceholderValueService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -18,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class MenuService {
@@ -27,6 +29,7 @@ public final class MenuService {
     private final ItemFactory items;
     private final TierResolver tiers;
     private final ClaimService claims;
+    private final PlaceholderValueService placeholderValues;
 
     public MenuService(
             PlexonDailyRewardsPlugin plugin,
@@ -34,7 +37,8 @@ public final class MenuService {
             TextService text,
             ItemFactory items,
             TierResolver tiers,
-            ClaimService claims
+            ClaimService claims,
+            PlaceholderValueService placeholderValues
     ) {
         this.plugin = plugin;
         this.config = config;
@@ -42,6 +46,7 @@ public final class MenuService {
         this.items = items;
         this.tiers = tiers;
         this.claims = claims;
+        this.placeholderValues = placeholderValues;
     }
 
     public void openFor(Player player) {
@@ -68,6 +73,12 @@ public final class MenuService {
         List<Integer> daySlots = validSlots(config.integerList("gui.day-slots"), size);
         int pages = Math.max(1, divideRoundUp(tier.cycleLength(), daySlots.size()));
         int page = clamp(requestedPage, 0, pages - 1);
+        Map<String, String> basePlaceholders = with(
+                placeholderValues.values(player, tier),
+                "page", Integer.toString(page + 1),
+                "pages", Integer.toString(pages)
+        );
+        Map<String, String> parsedPlaceholders = parsedPlaceholders(tier);
 
         MenuHolder holder = new MenuHolder(
                 MenuHolder.Type.REWARDS,
@@ -81,14 +92,19 @@ public final class MenuService {
                 size,
                 text.component(
                         tier.inventoryTitle(),
-                        "player", player.getName(),
-                        "tier", tier.id(),
-                        "page", Integer.toString(page + 1),
-                        "pages", Integer.toString(pages)
+                        player,
+                        basePlaceholders,
+                        parsedPlaceholders
                 )
         );
         holder.initialize(inventory);
-        fill(inventory, config.rootIcon("gui.background"), Map.of());
+        fill(
+                inventory,
+                config.rootIcon("gui.background"),
+                player,
+                basePlaceholders,
+                parsedPlaceholders
+        );
 
         int firstDay = page * daySlots.size() + 1;
         for (int index = 0; index < daySlots.size(); index++) {
@@ -99,27 +115,81 @@ public final class MenuService {
             RewardDefinition reward = tier.reward(day);
             ClaimStatus status = claims.status(player, tier, day);
             IconDefinition presented = statusIcon(reward.icon(), status);
-            Map<String, String> placeholders = text.placeholders(
-                    "player", player.getName(),
-                    "tier", tier.id(),
+            Map<String, String> placeholders = with(
+                    basePlaceholders,
                     "day", Integer.toString(day),
                     "status", status.name().toLowerCase(Locale.ROOT)
             );
             int slot = daySlots.get(index);
-            inventory.setItem(slot, items.create(presented, placeholders));
+            inventory.setItem(slot, items.create(
+                    presented,
+                    player,
+                    placeholders,
+                    parsedPlaceholders
+            ));
             holder.days().put(slot, day);
         }
 
         if (page > 0) {
-            addButton(inventory, holder, "gui.buttons.previous-page", MenuAction.PREVIOUS_PAGE,
-                    "page", Integer.toString(page + 1), "pages", Integer.toString(pages));
+            addButton(
+                    player,
+                    inventory,
+                    holder,
+                    "gui.buttons.previous-page",
+                    MenuAction.PREVIOUS_PAGE,
+                    basePlaceholders,
+                    parsedPlaceholders
+            );
         }
         if (page + 1 < pages) {
-            addButton(inventory, holder, "gui.buttons.next-page", MenuAction.NEXT_PAGE,
-                    "page", Integer.toString(page + 1), "pages", Integer.toString(pages));
+            addButton(
+                    player,
+                    inventory,
+                    holder,
+                    "gui.buttons.next-page",
+                    MenuAction.NEXT_PAGE,
+                    basePlaceholders,
+                    parsedPlaceholders
+            );
         }
-        addButton(inventory, holder, "gui.buttons.author", MenuAction.AUTHOR);
-        addTierNavigation(player, inventory, holder, tier, preview);
+        addButton(
+                player,
+                inventory,
+                holder,
+                "gui.buttons.author",
+                MenuAction.AUTHOR,
+                basePlaceholders,
+                parsedPlaceholders
+        );
+        addButton(
+                player,
+                inventory,
+                holder,
+                "gui.buttons.refresh",
+                MenuAction.REFRESH,
+                basePlaceholders,
+                parsedPlaceholders
+        );
+        if (!preview && tiers.eligibleTiers(player).size() > 1) {
+            addButton(
+                    player,
+                    inventory,
+                    holder,
+                    "gui.buttons.claim-all",
+                    MenuAction.CLAIM_ALL,
+                    basePlaceholders,
+                    parsedPlaceholders
+            );
+        }
+        addTierNavigation(
+                player,
+                inventory,
+                holder,
+                tier,
+                preview,
+                basePlaceholders,
+                parsedPlaceholders
+        );
         player.openInventory(inventory);
     }
 
@@ -131,6 +201,12 @@ public final class MenuService {
             MenuHolder.Type returnType
     ) {
         int rows = clamp(config.integer("author-page.rows", 3), 1, 6);
+        TierDefinition returnTier = config.tier(returnTierId);
+        Map<String, String> basePlaceholders = with(
+                placeholderValues.values(player, returnTier),
+                "version", plugin.getPluginMeta().getVersion()
+        );
+        Map<String, String> parsedPlaceholders = parsedPlaceholders(returnTier);
         MenuHolder holder = new MenuHolder(
                 MenuHolder.Type.AUTHOR,
                 returnTierId,
@@ -143,19 +219,53 @@ public final class MenuService {
                 rows * 9,
                 text.component(
                         config.string("author-page.title", "<dark_gray>About Plexon DailyRewards"),
-                        "version", plugin.getPluginMeta().getVersion()
+                        player,
+                        basePlaceholders,
+                        parsedPlaceholders
                 )
         );
         holder.initialize(inventory);
-        fill(inventory, config.rootIcon("gui.background"), Map.of());
-        addButton(inventory, holder, "author-page.author", MenuAction.GITHUB,
-                "version", plugin.getPluginMeta().getVersion());
-        setInformational(inventory, "author-page.plugin",
-                "version", plugin.getPluginMeta().getVersion());
-        addButton(inventory, holder, "author-page.github", MenuAction.GITHUB,
-                "version", plugin.getPluginMeta().getVersion());
-        addButton(inventory, holder, "author-page.back", MenuAction.BACK,
-                "version", plugin.getPluginMeta().getVersion());
+        fill(
+                inventory,
+                config.rootIcon("gui.background"),
+                player,
+                basePlaceholders,
+                parsedPlaceholders
+        );
+        addButton(
+                player,
+                inventory,
+                holder,
+                "author-page.author",
+                MenuAction.GITHUB,
+                basePlaceholders,
+                parsedPlaceholders
+        );
+        setInformational(
+                player,
+                inventory,
+                "author-page.plugin",
+                basePlaceholders,
+                parsedPlaceholders
+        );
+        addButton(
+                player,
+                inventory,
+                holder,
+                "author-page.github",
+                MenuAction.GITHUB,
+                basePlaceholders,
+                parsedPlaceholders
+        );
+        addButton(
+                player,
+                inventory,
+                holder,
+                "author-page.back",
+                MenuAction.BACK,
+                basePlaceholders,
+                parsedPlaceholders
+        );
         player.openInventory(inventory);
     }
 
@@ -170,6 +280,11 @@ public final class MenuService {
         List<TierDefinition> allTiers = config.tiersByPriority();
         int pages = Math.max(1, divideRoundUp(allTiers.size(), slots.size()));
         int page = clamp(requestedPage, 0, pages - 1);
+        Map<String, String> menuPlaceholders = with(
+                placeholderValues.values(player, null),
+                "page", Integer.toString(page + 1),
+                "pages", Integer.toString(pages)
+        );
 
         MenuHolder holder = new MenuHolder(
                 MenuHolder.Type.ADMIN,
@@ -183,38 +298,65 @@ public final class MenuService {
                 size,
                 text.component(
                         config.string("admin-gui.title", "<dark_gray>Plexon DailyRewards Admin"),
-                        "page", Integer.toString(page + 1),
-                        "pages", Integer.toString(pages)
+                        player,
+                        menuPlaceholders
                 )
         );
         holder.initialize(inventory);
-        fill(inventory, config.rootIcon("gui.background"), Map.of());
+        fill(inventory, config.rootIcon("gui.background"), player, menuPlaceholders, Map.of());
 
         int first = page * slots.size();
         for (int index = 0; index < slots.size() && first + index < allTiers.size(); index++) {
             TierDefinition tier = allTiers.get(first + index);
             List<String> appendedLore = config.stringList("admin-gui.tier-lore");
             IconDefinition icon = tier.menuIcon().withPresentation("", "", appendedLore, false);
-            Map<String, String> placeholders = text.placeholders(
-                    "tier", tier.id(),
+            Map<String, String> placeholders = with(
+                    placeholderValues.values(player, tier),
                     "priority", Integer.toString(tier.priority()),
                     "days", Integer.toString(tier.cycleLength()),
                     "groups", displayList(tier.groups()),
                     "worlds", displayList(tier.worlds())
             );
             int slot = slots.get(index);
-            inventory.setItem(slot, items.create(icon, placeholders));
+            inventory.setItem(slot, items.create(
+                    icon,
+                    player,
+                    placeholders,
+                    parsedPlaceholders(tier)
+            ));
             holder.tiers().put(slot, tier.id());
         }
         if (page > 0) {
-            addButton(inventory, holder, "gui.buttons.previous-page", MenuAction.PREVIOUS_PAGE,
-                    "page", Integer.toString(page + 1), "pages", Integer.toString(pages));
+            addButton(
+                    player,
+                    inventory,
+                    holder,
+                    "gui.buttons.previous-page",
+                    MenuAction.PREVIOUS_PAGE,
+                    menuPlaceholders,
+                    Map.of()
+            );
         }
         if (page + 1 < pages) {
-            addButton(inventory, holder, "gui.buttons.next-page", MenuAction.NEXT_PAGE,
-                    "page", Integer.toString(page + 1), "pages", Integer.toString(pages));
+            addButton(
+                    player,
+                    inventory,
+                    holder,
+                    "gui.buttons.next-page",
+                    MenuAction.NEXT_PAGE,
+                    menuPlaceholders,
+                    Map.of()
+            );
         }
-        addButton(inventory, holder, "gui.buttons.author", MenuAction.AUTHOR);
+        addButton(
+                player,
+                inventory,
+                holder,
+                "gui.buttons.author",
+                MenuAction.AUTHOR,
+                menuPlaceholders,
+                Map.of()
+        );
         player.openInventory(inventory);
     }
 
@@ -233,7 +375,9 @@ public final class MenuService {
             Inventory inventory,
             MenuHolder holder,
             TierDefinition current,
-            boolean preview
+            boolean preview,
+            Map<String, String> placeholders,
+            Map<String, String> parsedPlaceholders
     ) {
         if (preview) {
             return;
@@ -250,10 +394,26 @@ public final class MenuService {
             }
         }
         if (index > 0) {
-            addButton(inventory, holder, "gui.buttons.previous-tier", MenuAction.PREVIOUS_TIER);
+            addButton(
+                    player,
+                    inventory,
+                    holder,
+                    "gui.buttons.previous-tier",
+                    MenuAction.PREVIOUS_TIER,
+                    placeholders,
+                    parsedPlaceholders
+            );
         }
         if (index >= 0 && index + 1 < eligible.size()) {
-            addButton(inventory, holder, "gui.buttons.next-tier", MenuAction.NEXT_TIER);
+            addButton(
+                    player,
+                    inventory,
+                    holder,
+                    "gui.buttons.next-tier",
+                    MenuAction.NEXT_TIER,
+                    placeholders,
+                    parsedPlaceholders
+            );
         }
     }
 
@@ -268,29 +428,58 @@ public final class MenuService {
     }
 
     private void addButton(
+            Player player,
             Inventory inventory,
             MenuHolder holder,
             String path,
             MenuAction action,
-            String... placeholders
+            Map<String, String> placeholders,
+            Map<String, String> parsedPlaceholders
     ) {
         int slot = config.integer(path + ".slot", -1);
         if (slot < 0 || slot >= inventory.getSize()) {
             return;
         }
-        inventory.setItem(slot, items.create(config.rootIcon(path), text.placeholders(placeholders)));
+        inventory.setItem(slot, items.create(
+                config.rootIcon(path),
+                player,
+                placeholders,
+                parsedPlaceholders
+        ));
         holder.actions().put(slot, action);
     }
 
-    private void setInformational(Inventory inventory, String path, String... placeholders) {
+    private void setInformational(
+            Player player,
+            Inventory inventory,
+            String path,
+            Map<String, String> placeholders,
+            Map<String, String> parsedPlaceholders
+    ) {
         int slot = config.integer(path + ".slot", -1);
         if (slot >= 0 && slot < inventory.getSize()) {
-            inventory.setItem(slot, items.create(config.rootIcon(path), text.placeholders(placeholders)));
+            inventory.setItem(slot, items.create(
+                    config.rootIcon(path),
+                    player,
+                    placeholders,
+                    parsedPlaceholders
+            ));
         }
     }
 
-    private void fill(Inventory inventory, IconDefinition definition, Map<String, String> placeholders) {
-        ItemStack item = items.create(definition, placeholders);
+    private void fill(
+            Inventory inventory,
+            IconDefinition definition,
+            Player player,
+            Map<String, String> placeholders,
+            Map<String, String> parsedPlaceholders
+    ) {
+        ItemStack item = items.create(
+                definition,
+                player,
+                placeholders,
+                parsedPlaceholders
+        );
         for (int slot = 0; slot < inventory.getSize(); slot++) {
             inventory.setItem(slot, item.clone());
         }
@@ -319,5 +508,28 @@ public final class MenuService {
 
     private static String displayList(List<String> values) {
         return values.isEmpty() ? "—" : String.join(", ", values);
+    }
+
+    private static Map<String, String> parsedPlaceholders(TierDefinition tier) {
+        if (tier == null) {
+            return Map.of();
+        }
+        Map<String, String> values = new LinkedHashMap<>(tier.placeholders());
+        values.put("tier_display", tier.displayName());
+        return Map.copyOf(values);
+    }
+
+    private static Map<String, String> with(
+            Map<String, String> base,
+            String... keyValues
+    ) {
+        if (keyValues.length % 2 != 0) {
+            throw new IllegalArgumentException("Placeholder values must be key/value pairs");
+        }
+        Map<String, String> values = new LinkedHashMap<>(base);
+        for (int index = 0; index < keyValues.length; index += 2) {
+            values.put(keyValues[index], keyValues[index + 1]);
+        }
+        return Map.copyOf(values);
     }
 }

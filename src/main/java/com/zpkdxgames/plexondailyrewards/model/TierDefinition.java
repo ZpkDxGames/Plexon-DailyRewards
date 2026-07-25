@@ -1,6 +1,7 @@
 package com.zpkdxgames.plexondailyrewards.model;
 
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
 
@@ -15,6 +16,7 @@ public record TierDefinition(
         CalendarSettings calendar,
         String inventoryTitle,
         IconDefinition menuIcon,
+        Map<String, String> placeholders,
         NavigableMap<Integer, RewardDefinition> rewards
 ) {
     public TierDefinition {
@@ -23,6 +25,7 @@ public record TierDefinition(
         permission = permission == null ? "" : permission.trim();
         groups = normalize(groups);
         worlds = normalize(worlds);
+        placeholders = placeholders == null ? Map.of() : Map.copyOf(placeholders);
         rewards = java.util.Collections.unmodifiableNavigableMap(new TreeMap<>(rewards));
     }
 

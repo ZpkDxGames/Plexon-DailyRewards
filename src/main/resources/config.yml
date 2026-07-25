@@ -1,8 +1,39 @@
-# Plexon DailyRewards 1.0.0
+# Plexon DailyRewards 1.1.0
 # MiniMessage formatting: https://docs.papermc.io/adventure/minimessage/format/
 # Every tier has its own file at tiers/<tier-id>/config.yml.
 
-config-version: 1
+config-version: 2
+
+text:
+  minimessage:
+    # Every standard MiniMessage tag is enabled. Strict mode requires explicitly
+    # closing tags and disables <reset>; keep false for the usual lenient syntax.
+    strict: false
+    # Logs MiniMessage parser diagnostics. Enable only while troubleshooting.
+    debug: false
+  placeholderapi:
+    # Optional: reads placeholders from other expansions and registers
+    # %plexondailyrewards_*% when PlaceholderAPI is installed.
+    enabled: true
+    # Trusted PlaceholderAPI output may itself contain MiniMessage formatting.
+    parse-output-as-minimessage: true
+    # Protects scoreboard/tab-list performance when several Plexon placeholders
+    # are requested together. Maximum accepted value is 5000 ms.
+    cache-milliseconds: 500
+  placeholders:
+    boolean-true: "yes"
+    boolean-false: "no"
+    empty-value: "none"
+    reset-time-format: "yyyy-MM-dd HH:mm z"
+    # Available tokens: {days}, {hours}, {clock_hours}, {minutes}, {seconds}.
+    duration-format: "{hours}h {minutes}m {seconds}s"
+  # Custom tags work in every message, GUI title, item name/lore, and reward
+  # claim message. Values are trusted MiniMessage fragments and can include
+  # runtime tags or PlaceholderAPI placeholders.
+  custom-placeholders:
+    server_name: "<gradient:#46d3ff:#8b5cf6><bold>Plexon Network</bold></gradient>"
+    website: "<aqua>github.com/ZpkDxGames</aqua>"
+    discord: "<light_purple>discord.gg/your-server</light_purple>"
 
 settings:
   # Used unless a tier overrides calendar.timezone.
@@ -79,6 +110,20 @@ gui:
       lore:
         - "<gray>Created by <white>ZpkDxGames</white>"
         - "<yellow>Click for plugin and author information."
+    refresh:
+      slot: 47
+      material: CLOCK
+      name: "<aqua>Refresh"
+      lore:
+        - "<gray>Update every reward status and placeholder."
+    claim-all:
+      slot: 51
+      material: PLAYER_HEAD
+      texture: "a79a5c95ee17abfef45c8dc224189964944d560f19a44f19f8a46aef3fee4756"
+      name: "<green><bold>Claim all available</bold>"
+      lore:
+        - "<gray>Claims every eligible reward track"
+        - "<gray>that is currently available."
   status:
     available:
       # Empty preserves the custom texture from the tier's reward icon.
@@ -171,6 +216,8 @@ messages:
   already-claimed: "<prefix><yellow>You already claimed today's <white><tier></white> reward."
   claim-pending: "<prefix><yellow>Your claim is already being securely saved."
   claim-success: "<prefix><green>Claimed <white><tier></white> Day <white><day></white>!"
+  claim-all-started: "<prefix><green>Started <white><count></white> available reward claim(s)."
+  nothing-to-claim: "<prefix><yellow>You have no available rewards to claim right now."
   cycle-complete: "<prefix><green>You completed the <white><tier></white> reward track."
   claim-storage-failed: "<prefix><red>Your claim could not be saved, so no reward was issued. Please try again."
   inventory-full: "<prefix><yellow>Make enough inventory space before claiming this reward."
@@ -184,11 +231,29 @@ messages:
   save-failed: "<prefix><red>Reward data could not be compacted; check the console."
   author-link: "<prefix><gradient:#f59e0b:#8b5cf6>Created by ZpkDxGames</gradient> <dark_gray>—</dark_gray> <click:open_url:'https://github.com/ZpkDxGames'><hover:show_text:'<yellow>Open GitHub'><aqua><underlined>github.com/ZpkDxGames</underlined></aqua></hover></click>"
   status: "<prefix><gray>Tier: <white><tier></white> | Next day: <white><day></white> | Streak: <white><streak></white> | Claimed today: <white><claimed_today></white>"
+  placeholder-preview:
+    - "<gradient:#46d3ff:#8b5cf6><bold>Plexon Placeholder Preview</bold></gradient>"
+    - "<gray>Tier: <white><tier_display></white> <dark_gray>(<tier>)"
+    - "<gray>Group / world: <white><group></white> <dark_gray>/</dark_gray> <white><world>"
+    - "<gray>Next day: <white><next_day>/<cycle_days></white> | Streak: <white><streak>"
+    - "<gray>Claimed today: <white><claimed_today></white> | Available: <white><available>"
+    - "<gray>Next reset: <white><reset_time></white> <dark_gray>(<time_until_reset>)"
+    - "<gray>PlaceholderAPI: <white><placeholderapi>"
+  diagnostics:
+    - "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards Diagnostics</bold></gradient>"
+    - "<gray>Plugin: <white><version></white> | Java: <white><java_version>"
+    - "<gray>Server: <white><server_version>"
+    - "<gray>Tiers: <white><tiers></white> | Records: <white><records></white> | Pending: <white><pending>"
+    - "<gray>Selection: <white><tier_mode></white> / <white><access_mode>"
+    - "<gray>PlaceholderAPI: <white><placeholderapi></white> | Custom tags: <white><custom_placeholders>"
+    - "<green>No repeating tasks or synchronous database writes are used."
   help:
     - "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards</bold></gradient>"
     - "<gray>/dailyrewards <white>— Open your rewards"
     - "<gray>/dailyrewards claim <white>— Claim today's reward"
+    - "<gray>/dailyrewards claimall <white>— Claim every available eligible tier"
     - "<gray>/dailyrewards status <white>— View your progress"
+    - "<gray>/dailyrewards placeholders [tier] <white>— Preview current placeholders"
     - "<gray>/dailyrewards info <white>— About the plugin and author"
     - "<gray>/dailyrewards admin <white>— Admin tier browser"
     - "<gray>/dailyrewards preview <tier> <white>— Preview a tier"
@@ -196,3 +261,5 @@ messages:
     - "<gray>/dailyrewards reset <player> [tier|all] <white>— Reset progress"
     - "<gray>/dailyrewards reload <white>— Reload all configuration"
     - "<gray>/dailyrewards save <white>— Compact stored claim data"
+    - "<gray>/dailyrewards parse <message> <white>— Test MiniMessage formatting"
+    - "<gray>/dailyrewards diagnostics <white>— View plugin diagnostics"

@@ -3,12 +3,15 @@ package com.zpkdxgames.plexondailyrewards;
 import com.zpkdxgames.plexondailyrewards.command.DailyRewardsCommand;
 import com.zpkdxgames.plexondailyrewards.config.ConfigManager;
 import com.zpkdxgames.plexondailyrewards.integration.GroupResolver;
+import com.zpkdxgames.plexondailyrewards.integration.ExternalPlaceholderBridge;
+import com.zpkdxgames.plexondailyrewards.integration.PlaceholderApiBridge;
 import com.zpkdxgames.plexondailyrewards.inventory.MenuHolder;
 import com.zpkdxgames.plexondailyrewards.item.ItemFactory;
 import com.zpkdxgames.plexondailyrewards.listener.MenuListener;
 import com.zpkdxgames.plexondailyrewards.listener.PlayerListener;
 import com.zpkdxgames.plexondailyrewards.message.TextService;
 import com.zpkdxgames.plexondailyrewards.model.TierDefinition;
+import com.zpkdxgames.plexondailyrewards.placeholder.PlaceholderValueService;
 import com.zpkdxgames.plexondailyrewards.service.ClaimService;
 import com.zpkdxgames.plexondailyrewards.service.DailyClock;
 import com.zpkdxgames.plexondailyrewards.service.MenuService;
@@ -29,6 +32,9 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
     private ClaimDataStore dataStore;
     private ClaimService claimService;
     private MenuService menuService;
+    private PlaceholderValueService placeholderValueService;
+    private ExternalPlaceholderBridge externalPlaceholderBridge =
+            ExternalPlaceholderBridge.none();
 
     @Override
     public void onEnable() {
@@ -40,7 +46,7 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
             return;
         }
 
-        textService = new TextService(configManager);
+        textService = new TextService(this, configManager);
         ItemFactory itemFactory = new ItemFactory(this, textService);
         groupResolver = new GroupResolver(this, configManager);
         tierResolver = new TierResolver(configManager, groupResolver);
@@ -53,11 +59,14 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
             return;
         }
 
+        DailyClock dailyClock = new DailyClock();
         RewardService rewardService = new RewardService(
                 this,
                 configManager,
                 textService,
-                itemFactory
+                itemFactory,
+                groupResolver,
+                dailyClock
         );
         claimService = new ClaimService(
                 this,
@@ -65,15 +74,28 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
                 tierResolver,
                 dataStore,
                 rewardService,
-                new DailyClock()
+                dailyClock
         );
+        placeholderValueService = new PlaceholderValueService(
+                this,
+                configManager,
+                textService,
+                groupResolver,
+                tierResolver,
+                claimService,
+                dataStore,
+                dailyClock
+        );
+        claimService.setCacheInvalidator(placeholderValueService::invalidate);
+        configureExternalPlaceholders();
         menuService = new MenuService(
                 this,
                 configManager,
                 textService,
                 itemFactory,
                 tierResolver,
-                claimService
+                claimService,
+                placeholderValueService
         );
 
         getServer().getPluginManager().registerEvents(
@@ -88,7 +110,8 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
                         groupResolver,
                         tierResolver,
                         claimService,
-                        menuService
+                        menuService,
+                        placeholderValueService
                 ),
                 this
         );
@@ -100,7 +123,8 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
                 tierResolver,
                 claimService,
                 menuService,
-                dataStore
+                dataStore,
+                placeholderValueService
         );
         PluginCommand command = getCommand("dailyrewards");
         if (command == null) {
@@ -119,6 +143,7 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        externalPlaceholderBridge.close();
         if (dataStore != null) {
             dataStore.compactAsync().exceptionally(failure -> {
                 getLogger().severe("Could not compact reward data during shutdown: " + failure.getMessage());
@@ -132,7 +157,10 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
         if (!configManager.reload()) {
             return false;
         }
+        textService.reload();
+        configureExternalPlaceholders();
         groupResolver.clear();
+        placeholderValueService.clear();
         for (Player player : getServer().getOnlinePlayers()) {
             if (player.getOpenInventory().getTopInventory().getHolder() instanceof MenuHolder) {
                 player.closeInventory();
@@ -145,5 +173,25 @@ public final class PlexonDailyRewardsPlugin extends JavaPlugin {
         if (menuService != null) {
             menuService.refresh(player, tier);
         }
+    }
+
+    private void configureExternalPlaceholders() {
+        externalPlaceholderBridge.close();
+        externalPlaceholderBridge = ExternalPlaceholderBridge.none();
+        if (configManager.bool("text.placeholderapi.enabled", true)
+                && getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            try {
+                externalPlaceholderBridge = new PlaceholderApiBridge(
+                        this,
+                        placeholderValueService
+                );
+            } catch (LinkageError | RuntimeException exception) {
+                getLogger().warning(
+                        "PlaceholderAPI integration could not start. Install PlaceholderAPI 2.12.3 "
+                                + "or newer: " + exception.getMessage()
+                );
+            }
+        }
+        textService.setExternalBridge(externalPlaceholderBridge);
     }
 }

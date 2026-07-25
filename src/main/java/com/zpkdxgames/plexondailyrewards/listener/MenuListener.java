@@ -105,6 +105,14 @@ public final class MenuListener implements Listener {
             }
             case PREVIOUS_TIER -> moveTier(player, holder, -1);
             case NEXT_TIER -> moveTier(player, holder, 1);
+            case REFRESH -> {
+                if (holder.type() == MenuHolder.Type.ADMIN) {
+                    menus.openAdmin(player, holder.page());
+                } else {
+                    reopenRewardPage(player, holder, holder.page());
+                }
+            }
+            case CLAIM_ALL -> claims.claimAll(player);
             case AUTHOR -> menus.openAuthor(
                     player,
                     holder.tierId(),
