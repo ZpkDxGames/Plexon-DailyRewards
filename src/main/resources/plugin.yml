@@ -1,16 +1,16 @@
 name: PlexonDailyRewards
-version: '1.0.0'
+version: '1.2.0'
 main: com.zpkdxgames.plexondailyrewards.PlexonDailyRewardsPlugin
 description: Customizable tier- and world-aware daily rewards for Paper servers.
 author: ZpkDxGames
 website: https://github.com/ZpkDxGames
 api-version: '26.2'
-softdepend: [Vault, LuckPerms]
+softdepend: [Vault, LuckPerms, PlaceholderAPI]
 
 commands:
   dailyrewards:
     description: Open and administer Plexon DailyRewards.
-    usage: /dailyrewards [open|claim|status|info|admin|preview|forceclaim|reset|reload|save]
+    usage: /dailyrewards [open|calendar|claim|claimall|status|placeholders|info|settings|admin|preview|forceclaim|reset|reload|save|parse|diagnostics]
     aliases: [dailyreward, drewards, rewards]
     permission: plexondailyrewards.use
 
@@ -21,11 +21,33 @@ permissions:
   plexondailyrewards.status:
     description: View your own reward status.
     default: true
+  plexondailyrewards.claim-all:
+    description: Claim every currently available eligible reward track.
+    default: true
+  plexondailyrewards.placeholders:
+    description: Preview the player's current Plexon DailyRewards placeholder values.
+    default: true
   plexondailyrewards.info:
     description: Open the author and plugin information page.
     default: true
   plexondailyrewards.admin-gui:
     description: Open the administrative tier browser.
+    default: op
+  plexondailyrewards.settings:
+    description: Open the permission-aware live settings control center.
+    default: op
+    children:
+      plexondailyrewards.settings.global: true
+      plexondailyrewards.settings.world: true
+      plexondailyrewards.settings.tier: true
+  plexondailyrewards.settings.global:
+    description: Change global monthly windows and claim limits in-game.
+    default: op
+  plexondailyrewards.settings.world:
+    description: Change per-world claim availability in-game.
+    default: op
+  plexondailyrewards.settings.tier:
+    description: Change per-tier availability, windows, and limits in-game.
     default: op
   plexondailyrewards.preview:
     description: Preview any configured tier.
@@ -42,17 +64,30 @@ permissions:
   plexondailyrewards.save:
     description: Compact and durably save reward data.
     default: op
+  plexondailyrewards.parse:
+    description: Test a MiniMessage string with current custom and external placeholders.
+    default: op
+  plexondailyrewards.diagnostics:
+    description: View lightweight plugin diagnostics and integration status.
+    default: op
   plexondailyrewards.bypass-tier:
     description: Bypass tier eligibility checks.
+    default: op
+  plexondailyrewards.bypass-availability:
+    description: Bypass monthly, world, and tier availability gates.
     default: op
   plexondailyrewards.admin:
     description: Grants all Plexon DailyRewards administration permissions.
     default: op
     children:
       plexondailyrewards.admin-gui: true
+      plexondailyrewards.settings: true
       plexondailyrewards.preview: true
       plexondailyrewards.forceclaim: true
       plexondailyrewards.reset: true
       plexondailyrewards.reload: true
       plexondailyrewards.save: true
+      plexondailyrewards.parse: true
+      plexondailyrewards.diagnostics: true
       plexondailyrewards.bypass-tier: true
+      plexondailyrewards.bypass-availability: true

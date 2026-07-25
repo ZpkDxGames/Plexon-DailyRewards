@@ -3,12 +3,14 @@ package com.zpkdxgames.plexondailyrewards.command;
 import com.zpkdxgames.plexondailyrewards.PlexonDailyRewardsPlugin;
 import com.zpkdxgames.plexondailyrewards.config.ConfigManager;
 import com.zpkdxgames.plexondailyrewards.message.TextService;
-import com.zpkdxgames.plexondailyrewards.model.ClaimProgress;
 import com.zpkdxgames.plexondailyrewards.model.TierDefinition;
+import com.zpkdxgames.plexondailyrewards.model.OverrideState;
+import com.zpkdxgames.plexondailyrewards.placeholder.PlaceholderValueService;
 import com.zpkdxgames.plexondailyrewards.service.ClaimService;
 import com.zpkdxgames.plexondailyrewards.service.MenuService;
 import com.zpkdxgames.plexondailyrewards.service.TierResolver;
 import com.zpkdxgames.plexondailyrewards.storage.ClaimDataStore;
+import com.zpkdxgames.plexondailyrewards.storage.RuntimeSettingsStore;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -17,6 +19,9 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -29,6 +34,8 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
     private final ClaimService claims;
     private final MenuService menus;
     private final ClaimDataStore storage;
+    private final PlaceholderValueService placeholderValues;
+    private final RuntimeSettingsStore runtimeSettings;
 
     public DailyRewardsCommand(
             PlexonDailyRewardsPlugin plugin,
@@ -37,7 +44,9 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
             TierResolver tiers,
             ClaimService claims,
             MenuService menus,
-            ClaimDataStore storage
+            ClaimDataStore storage,
+            PlaceholderValueService placeholderValues,
+            RuntimeSettingsStore runtimeSettings
     ) {
         this.plugin = plugin;
         this.config = config;
@@ -46,6 +55,8 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
         this.claims = claims;
         this.menus = menus;
         this.storage = storage;
+        this.placeholderValues = placeholderValues;
+        this.runtimeSettings = runtimeSettings;
     }
 
     @Override
@@ -60,8 +71,12 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
                 : arguments[0].toLowerCase(Locale.ROOT);
         return switch (subcommand) {
             case "open", "gui" -> open(sender);
+            case "calendar", "rewards" -> calendar(sender, arguments);
+            case "settings", "configure", "config" -> settings(sender, arguments);
             case "claim" -> claim(sender, arguments);
+            case "claimall", "claim-all" -> claimAll(sender);
             case "status" -> status(sender, arguments);
+            case "placeholders", "placeholder" -> placeholders(sender, arguments);
             case "info", "about", "author" -> info(sender);
             case "admin" -> admin(sender);
             case "preview" -> preview(sender, arguments);
@@ -69,9 +84,165 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
             case "reset" -> reset(sender, arguments);
             case "reload" -> reload(sender);
             case "save", "compact" -> save(sender);
+            case "parse", "testmessage" -> parse(sender, arguments);
+            case "diagnostics", "debug" -> diagnostics(sender);
             case "help", "?" -> help(sender);
             default -> help(sender);
         };
+    }
+
+    private boolean calendar(CommandSender sender, String[] arguments) {
+        Player player = player(sender);
+        if (player == null) {
+            return true;
+        }
+        TierDefinition tier = arguments.length >= 2
+                ? config.tier(arguments[1])
+                : tiers.highestTier(player);
+        if (tier == null) {
+            text.send(player, arguments.length >= 2 ? "invalid-tier" : "no-eligible-tier",
+                    "tier", arguments.length >= 2 ? arguments[1] : "");
+            return true;
+        }
+        menus.openRewards(player, tier, 0, false);
+        return true;
+    }
+
+    private boolean settings(CommandSender sender, String[] arguments) {
+        if (arguments.length == 1) {
+            Player player = player(sender);
+            if (player != null) {
+                menus.openSettings(player);
+            }
+            return true;
+        }
+        String scope = arguments[1].toLowerCase(Locale.ROOT);
+        return switch (scope) {
+            case "availability", "master", "window", "start", "end", "limit" ->
+                    configureGlobal(sender, scope, arguments);
+            case "world" -> configureWorld(sender, arguments);
+            case "tier" -> configureTier(sender, arguments);
+            default -> {
+                text.sendList(sender, "settings-help");
+                yield true;
+            }
+        };
+    }
+
+    private boolean configureGlobal(CommandSender sender, String setting, String[] arguments) {
+        if (!hasPermission(sender, "plexondailyrewards.settings.global")) {
+            return true;
+        }
+        if (arguments.length < 3) {
+            text.sendList(sender, "settings-help");
+            return true;
+        }
+        String value = arguments[2];
+        if (setting.equals("availability") || setting.equals("master") || setting.equals("window")) {
+            OverrideState state = parseState(value);
+            if (state == null) {
+                text.send(sender, "invalid-setting-value", "value", value);
+                return true;
+            }
+            if (setting.equals("window")) {
+                runtimeSettings.setGlobalWindow(state);
+            } else {
+                runtimeSettings.setGlobalState(state);
+            }
+        } else {
+            Integer parsed = parseSettingNumber(value, setting.equals("limit") ? 0 : 1);
+            if (parsed == null) {
+                text.send(sender, "invalid-setting-value", "value", value);
+                return true;
+            }
+            switch (setting) {
+                case "start" -> runtimeSettings.setGlobalStartDay(parsed);
+                case "end" -> runtimeSettings.setGlobalEndDay(parsed);
+                case "limit" -> runtimeSettings.setGlobalLimit(parsed);
+                default -> {
+                    return true;
+                }
+            }
+        }
+        text.send(sender, "settings-updated", "setting", "global " + setting);
+        return true;
+    }
+
+    private boolean configureWorld(CommandSender sender, String[] arguments) {
+        if (!hasPermission(sender, "plexondailyrewards.settings.world")) {
+            return true;
+        }
+        if (arguments.length < 4) {
+            text.sendList(sender, "settings-help");
+            return true;
+        }
+        org.bukkit.World world = Bukkit.getWorld(arguments[2]);
+        if (world == null) {
+            text.send(sender, "invalid-world", "world", arguments[2]);
+            return true;
+        }
+        OverrideState state = parseState(arguments[3]);
+        if (state == null) {
+            text.send(sender, "invalid-setting-value", "value", arguments[3]);
+            return true;
+        }
+        runtimeSettings.setWorld(world.getName(), state);
+        text.send(sender, "settings-updated", "setting", "world " + world.getName());
+        return true;
+    }
+
+    private boolean configureTier(CommandSender sender, String[] arguments) {
+        if (!hasPermission(sender, "plexondailyrewards.settings.tier")) {
+            return true;
+        }
+        if (arguments.length < 4) {
+            text.sendList(sender, "settings-help");
+            return true;
+        }
+        TierDefinition tier = config.tier(arguments[2]);
+        if (tier == null) {
+            text.send(sender, "invalid-tier", "tier", arguments[2]);
+            return true;
+        }
+        String property;
+        String raw;
+        if (arguments.length == 4) {
+            property = "state";
+            raw = arguments[3];
+        } else {
+            property = arguments[3].toLowerCase(Locale.ROOT);
+            raw = arguments[4];
+        }
+        if (property.equals("state") || property.equals("window")) {
+            OverrideState state = parseState(raw);
+            if (state == null) {
+                text.send(sender, "invalid-setting-value", "value", raw);
+                return true;
+            }
+            if (property.equals("state")) {
+                runtimeSettings.setTierState(tier.id(), state);
+            } else {
+                runtimeSettings.setTierWindow(tier.id(), state);
+            }
+        } else if (List.of("start", "end", "limit").contains(property)) {
+            Integer value = parseSettingNumber(raw, property.equals("limit") ? 0 : 1);
+            if (value == null) {
+                text.send(sender, "invalid-setting-value", "value", raw);
+                return true;
+            }
+            switch (property) {
+                case "start" -> runtimeSettings.setTierStartDay(tier.id(), value);
+                case "end" -> runtimeSettings.setTierEndDay(tier.id(), value);
+                case "limit" -> runtimeSettings.setTierLimit(tier.id(), value);
+                default -> {
+                }
+            }
+        } else {
+            text.sendList(sender, "settings-help");
+            return true;
+        }
+        text.send(sender, "settings-updated", "setting", "tier " + tier.id() + " " + property);
+        return true;
     }
 
     private boolean open(CommandSender sender) {
@@ -100,6 +271,17 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
         return true;
     }
 
+    private boolean claimAll(CommandSender sender) {
+        if (!hasPermission(sender, "plexondailyrewards.claim-all")) {
+            return true;
+        }
+        Player player = player(sender);
+        if (player != null) {
+            claims.claimAll(player);
+        }
+        return true;
+    }
+
     private boolean status(CommandSender sender, String[] arguments) {
         if (!hasPermission(sender, "plexondailyrewards.status")) {
             return true;
@@ -115,14 +297,57 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
             text.send(player, "no-eligible-tier");
             return true;
         }
-        ClaimProgress progress = claims.progress(player, tier);
         text.send(
                 player,
                 "status",
-                "tier", tier.id(),
-                "day", Integer.toString(claims.nextClaimDay(player, tier)),
-                "streak", Integer.toString(progress.streak()),
-                "claimed_today", claims.claimedToday(player, tier) ? "yes" : "no"
+                placeholderValues.values(player, tier),
+                parsedPlaceholders(tier)
+        );
+        return true;
+    }
+
+    private boolean placeholders(CommandSender sender, String[] arguments) {
+        if (!hasPermission(sender, "plexondailyrewards.placeholders")) {
+            return true;
+        }
+        Player player = player(sender);
+        if (player == null) {
+            return true;
+        }
+        TierDefinition tier = arguments.length >= 2
+                ? config.tier(arguments[1])
+                : tiers.highestTier(player);
+        if (tier == null) {
+            text.send(
+                    sender,
+                    arguments.length >= 2 ? "invalid-tier" : "no-eligible-tier",
+                    "tier",
+                    arguments.length >= 2 ? arguments[1] : ""
+            );
+            return true;
+        }
+        Map<String, String> values = placeholderValues.values(player, tier);
+        Map<String, String> parsed = parsedPlaceholders(tier);
+        text.sendList(
+                sender,
+                "placeholder-preview",
+                List.of(
+                        "<gradient:#46d3ff:#8b5cf6><bold>Plexon Placeholder Preview</bold></gradient>",
+                        "<gray>Tier: <white><tier_display></white> <dark_gray>(<tier>)",
+                        "<gray>Group / world: <white><group></white> <dark_gray>/</dark_gray> <white><world>",
+                        "<gray>Next day: <white><next_day>/<cycle_days></white> | Streak: <white><streak>",
+                        "<gray>Claimed today: <white><claimed_today></white> | Available: <white><available>",
+                        "<gray>Availability gate: <white><availability></white> <dark_gray>(<availability_reason>)",
+                        "<gray>Month: <white><month_day>/<month_days></white> | Claims: <white><monthly_claims>/<monthly_claim_limit>",
+                        "<gray>Next reset: <white><reset_time></white> <dark_gray>(<time_until_reset>)",
+                        "<gray>PlaceholderAPI: <white><placeholderapi></white>"
+                ),
+                with(
+                        values,
+                        "placeholderapi",
+                        text.externalPlaceholdersActive() ? "connected" : "not connected"
+                ),
+                parsed
         );
         return true;
     }
@@ -249,7 +474,57 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
                             "tier", tierId == null ? "all tiers" : tierId,
                             "records", Integer.toString(count)
                     );
+                    placeholderValues.invalidate(playerId);
                 })
+        );
+        return true;
+    }
+
+    private boolean parse(CommandSender sender, String[] arguments) {
+        if (!hasPermission(sender, "plexondailyrewards.parse")) {
+            return true;
+        }
+        if (arguments.length < 2) {
+            text.sendList(sender, "help");
+            return true;
+        }
+        String raw = String.join(" ", Arrays.copyOfRange(arguments, 1, arguments.length));
+        text.sendRaw(sender, raw);
+        return true;
+    }
+
+    private boolean diagnostics(CommandSender sender) {
+        if (!hasPermission(sender, "plexondailyrewards.diagnostics")) {
+            return true;
+        }
+        Map<String, String> values = text.placeholders(
+                "server_version", Bukkit.getVersion(),
+                "java_version", System.getProperty("java.version"),
+                "tiers", Integer.toString(config.tiersById().size()),
+                "records", Integer.toString(storage.size()),
+                "pending", Integer.toString(claims.pendingCount()),
+                "tier_mode", config.string("tier-selection.mode", "GROUP"),
+                "access_mode", config.string("tier-selection.access-mode", "HIGHEST_ONLY"),
+                "placeholderapi", text.externalPlaceholdersActive() ? "connected" : "not connected",
+                "custom_placeholders", Integer.toString(text.customPlaceholderCount()),
+                "world_overrides", Integer.toString(runtimeSettings.snapshot().worlds().size()),
+                "tier_overrides", Integer.toString(runtimeSettings.snapshot().tiers().size())
+        );
+        text.sendList(
+                sender,
+                "diagnostics",
+                List.of(
+                        "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards Diagnostics</bold></gradient>",
+                        "<gray>Plugin: <white><version></white> | Java: <white><java_version>",
+                        "<gray>Server: <white><server_version>",
+                        "<gray>Tiers: <white><tiers></white> | Records: <white><records></white> | Pending: <white><pending>",
+                        "<gray>Selection: <white><tier_mode></white> / <white><access_mode>",
+                        "<gray>PlaceholderAPI: <white><placeholderapi></white> | Custom tags: <white><custom_placeholders>",
+                        "<gray>Live overrides: <white><world_overrides></white> world / <white><tier_overrides></white> tier",
+                        "<green>No repeating tasks or synchronous database writes are used."
+                ),
+                values,
+                Map.of()
         );
         return true;
     }
@@ -312,7 +587,22 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
             String[] arguments
     ) {
         if (arguments.length == 1) {
-            List<String> commands = new ArrayList<>(List.of("open", "claim", "status", "info", "help"));
+            List<String> commands = new ArrayList<>(List.of(
+                    "open",
+                    "calendar",
+                    "claim",
+                    "claimall",
+                    "status",
+                    "placeholders",
+                    "info",
+                    "help"
+            ));
+            if (sender.hasPermission("plexondailyrewards.settings")
+                    || sender.hasPermission("plexondailyrewards.settings.global")
+                    || sender.hasPermission("plexondailyrewards.settings.world")
+                    || sender.hasPermission("plexondailyrewards.settings.tier")) {
+                commands.add("settings");
+            }
             if (sender.hasPermission("plexondailyrewards.admin-gui")) {
                 commands.add("admin");
             }
@@ -331,11 +621,21 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
             if (sender.hasPermission("plexondailyrewards.save")) {
                 commands.add("save");
             }
+            if (sender.hasPermission("plexondailyrewards.parse")) {
+                commands.add("parse");
+            }
+            if (sender.hasPermission("plexondailyrewards.diagnostics")) {
+                commands.add("diagnostics");
+            }
             return filter(commands, arguments[0]);
         }
         String subcommand = arguments[0].toLowerCase(Locale.ROOT);
-        if (arguments.length == 2 && List.of("claim", "status", "preview").contains(subcommand)) {
+        if (arguments.length == 2
+                && List.of("claim", "status", "preview", "placeholders", "calendar").contains(subcommand)) {
             return filter(new ArrayList<>(config.tiersById().keySet()), arguments[1]);
+        }
+        if (subcommand.equals("settings")) {
+            return completeSettings(arguments);
         }
         if (arguments.length == 2 && List.of("forceclaim", "reset").contains(subcommand)) {
             return filter(
@@ -365,11 +665,90 @@ public final class DailyRewardsCommand implements CommandExecutor, TabCompleter 
         return List.of();
     }
 
+    private List<String> completeSettings(String[] arguments) {
+        if (arguments.length == 2) {
+            return filter(
+                    List.of("availability", "window", "start", "end", "limit", "world", "tier"),
+                    arguments[1]
+            );
+        }
+        String scope = arguments[1].toLowerCase(Locale.ROOT);
+        if (arguments.length == 3 && scope.equals("world")) {
+            return filter(Bukkit.getWorlds().stream().map(org.bukkit.World::getName).toList(), arguments[2]);
+        }
+        if (arguments.length == 3 && scope.equals("tier")) {
+            return filter(new ArrayList<>(config.tiersById().keySet()), arguments[2]);
+        }
+        if (arguments.length == 3
+                && (scope.equals("availability") || scope.equals("window"))) {
+            return filter(List.of("on", "off", "inherit"), arguments[2]);
+        }
+        if (arguments.length == 3 && List.of("start", "end", "limit").contains(scope)) {
+            return filter(List.of("inherit"), arguments[2]);
+        }
+        if (arguments.length == 4 && scope.equals("world")) {
+            return filter(List.of("allow", "deny", "inherit"), arguments[3]);
+        }
+        if (arguments.length == 4 && scope.equals("tier")) {
+            return filter(List.of("enable", "disable", "inherit", "window", "start", "end", "limit"),
+                    arguments[3]);
+        }
+        if (arguments.length == 5 && scope.equals("tier")) {
+            String property = arguments[3].toLowerCase(Locale.ROOT);
+            if (property.equals("window")) {
+                return filter(List.of("on", "off", "inherit"), arguments[4]);
+            }
+            if (List.of("start", "end", "limit").contains(property)) {
+                return filter(List.of("inherit"), arguments[4]);
+            }
+        }
+        return List.of();
+    }
+
+    private static OverrideState parseState(String input) {
+        return switch (input.toLowerCase(Locale.ROOT)) {
+            case "inherit", "default", "reset" -> OverrideState.INHERIT;
+            case "on", "enable", "enabled", "allow", "allowed", "true" -> OverrideState.ENABLED;
+            case "off", "disable", "disabled", "deny", "denied", "false" -> OverrideState.DISABLED;
+            default -> null;
+        };
+    }
+
+    private static Integer parseSettingNumber(String input, int minimum) {
+        if (input.equalsIgnoreCase("inherit")
+                || input.equalsIgnoreCase("default")
+                || input.equalsIgnoreCase("reset")) {
+            return -1;
+        }
+        try {
+            int value = Integer.parseInt(input);
+            return value >= minimum && value <= 31 ? value : null;
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
     private static List<String> filter(List<String> values, String input) {
         String lower = input.toLowerCase(Locale.ROOT);
         return values.stream()
                 .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(lower))
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
+    }
+
+    private static Map<String, String> parsedPlaceholders(TierDefinition tier) {
+        Map<String, String> values = new LinkedHashMap<>(tier.placeholders());
+        values.put("tier_display", tier.displayName());
+        return Map.copyOf(values);
+    }
+
+    private static Map<String, String> with(
+            Map<String, String> base,
+            String key,
+            String value
+    ) {
+        Map<String, String> values = new LinkedHashMap<>(base);
+        values.put(key, value);
+        return Map.copyOf(values);
     }
 }

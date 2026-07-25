@@ -2,8 +2,10 @@ package com.zpkdxgames.plexondailyrewards.service;
 
 import com.zpkdxgames.plexondailyrewards.PlexonDailyRewardsPlugin;
 import com.zpkdxgames.plexondailyrewards.config.ConfigManager;
+import com.zpkdxgames.plexondailyrewards.integration.GroupResolver;
 import com.zpkdxgames.plexondailyrewards.item.ItemFactory;
 import com.zpkdxgames.plexondailyrewards.message.TextService;
+import com.zpkdxgames.plexondailyrewards.model.ClaimProgress;
 import com.zpkdxgames.plexondailyrewards.model.IconDefinition;
 import com.zpkdxgames.plexondailyrewards.model.RewardDefinition;
 import com.zpkdxgames.plexondailyrewards.model.TierDefinition;
@@ -17,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -25,30 +28,47 @@ public final class RewardService {
     private final ConfigManager config;
     private final TextService text;
     private final ItemFactory items;
+    private final GroupResolver groups;
+    private final DailyClock clock;
 
     public RewardService(
             PlexonDailyRewardsPlugin plugin,
             ConfigManager config,
             TextService text,
-            ItemFactory items
+            ItemFactory items,
+            GroupResolver groups,
+            DailyClock clock
     ) {
         this.plugin = plugin;
         this.config = config;
         this.text = text;
         this.items = items;
+        this.groups = groups;
+        this.clock = clock;
     }
 
-    public boolean canReceive(Player player, TierDefinition tier, RewardDefinition reward) {
+    public boolean canReceive(
+            Player player,
+            TierDefinition tier,
+            RewardDefinition reward,
+            ClaimProgress progress
+    ) {
         if (!config.string("settings.inventory-overflow", "DROP").equalsIgnoreCase("CANCEL")) {
             return true;
         }
-        return fits(player, buildItems(player, tier, reward));
+        return fits(player, buildItems(player, tier, reward, progress));
     }
 
-    public void grant(Player player, TierDefinition tier, RewardDefinition reward) {
-        Map<String, String> placeholders = placeholders(player, tier, reward.day());
+    public void grant(
+            Player player,
+            TierDefinition tier,
+            RewardDefinition reward,
+            ClaimProgress progress
+    ) {
+        Map<String, String> placeholders = placeholders(player, tier, reward.day(), progress);
+        Map<String, String> parsedPlaceholders = parsedPlaceholders(tier);
         boolean dropped = false;
-        for (ItemStack stack : buildItems(player, tier, reward)) {
+        for (ItemStack stack : buildItems(player, tier, reward, progress)) {
             Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack);
             if (!overflow.isEmpty()) {
                 dropped = true;
@@ -67,27 +87,35 @@ public final class RewardService {
             player.giveExpLevels(reward.experienceLevels());
         }
         for (String configuredCommand : reward.commands()) {
-            dispatchCommand(player, configuredCommand, placeholders);
+            dispatchCommand(
+                    player,
+                    configuredCommand,
+                    placeholders,
+                    parsedPlaceholders
+            );
         }
         if (!reward.claimMessage().isBlank()) {
             text.sendRaw(
                     player,
                     reward.claimMessage(),
-                    "player", player.getName(),
-                    "uuid", player.getUniqueId().toString(),
-                    "tier", tier.id(),
-                    "day", Integer.toString(reward.day())
+                    placeholders,
+                    parsedPlaceholders
             );
         }
-        playSound(player, reward.sound());
+        playSound(
+                player,
+                text.command(player, reward.sound(), placeholders, parsedPlaceholders)
+        );
     }
 
     private List<ItemStack> buildItems(
             Player player,
             TierDefinition tier,
-            RewardDefinition reward
+            RewardDefinition reward,
+            ClaimProgress progress
     ) {
-        Map<String, String> placeholders = placeholders(player, tier, reward.day());
+        Map<String, String> placeholders = placeholders(player, tier, reward.day(), progress);
+        Map<String, String> parsedPlaceholders = parsedPlaceholders(tier);
         List<ItemStack> result = new ArrayList<>();
         for (IconDefinition definition : reward.items()) {
             org.bukkit.Material material = org.bukkit.Material.matchMaterial(definition.material());
@@ -105,7 +133,12 @@ public final class RewardService {
                         definition.customModelData(),
                         definition.glow()
                 );
-                result.add(items.create(chunk, placeholders));
+                result.add(items.create(
+                        chunk,
+                        player,
+                        placeholders,
+                        parsedPlaceholders
+                ));
                 remaining -= amount;
             }
         }
@@ -157,7 +190,8 @@ public final class RewardService {
     private void dispatchCommand(
             Player player,
             String configured,
-            Map<String, String> placeholders
+            Map<String, String> placeholders,
+            Map<String, String> parsedPlaceholders
     ) {
         if (configured == null || configured.isBlank()) {
             return;
@@ -169,10 +203,7 @@ public final class RewardService {
         } else if (command.regionMatches(true, 0, "[console]", 0, 9)) {
             command = command.substring(9).trim();
         }
-        for (Map.Entry<String, String> placeholder : placeholders.entrySet()) {
-            command = command.replace("{" + placeholder.getKey() + "}", placeholder.getValue())
-                    .replace("%" + placeholder.getKey() + "%", placeholder.getValue());
-        }
+        command = text.command(player, command, placeholders, parsedPlaceholders);
         if (command.startsWith("/")) {
             command = command.substring(1);
         }
@@ -205,12 +236,38 @@ public final class RewardService {
         player.playSound(player.getLocation(), sound, 1.0f, 1.0f);
     }
 
-    private Map<String, String> placeholders(Player player, TierDefinition tier, int day) {
-        return text.placeholders(
+    private Map<String, String> placeholders(
+            Player player,
+            TierDefinition tier,
+            int day,
+            ClaimProgress progress
+    ) {
+        Map<String, String> values = new LinkedHashMap<>(text.placeholders(
                 "player", player.getName(),
+                "player_name", player.getName(),
                 "uuid", player.getUniqueId().toString(),
+                "player_uuid", player.getUniqueId().toString(),
+                "world", player.getWorld().getName(),
+                "group", groups.resolve(player),
                 "tier", tier.id(),
-                "day", Integer.toString(day)
-        );
+                "tier_id", tier.id(),
+                "day", Integer.toString(day),
+                "next_day", Integer.toString(progress.nextDay()),
+                "cycle_days", Integer.toString(tier.cycleLength()),
+                "last_claimed_day", Integer.toString(progress.lastClaimedDay()),
+                "streak", Integer.toString(progress.streak()),
+                "total_claims", Long.toString(progress.totalClaims()),
+                "claimed_today", "yes",
+                "timezone", tier.calendar().zoneId().getId(),
+                "reset_hour", Integer.toString(tier.calendar().resetHour()),
+                "time_until_reset", Long.toString(clock.millisUntilReset(tier.calendar()) / 1000)
+        ));
+        return Map.copyOf(values);
+    }
+
+    private static Map<String, String> parsedPlaceholders(TierDefinition tier) {
+        Map<String, String> values = new LinkedHashMap<>(tier.placeholders());
+        values.put("tier_display", tier.displayName());
+        return Map.copyOf(values);
     }
 }

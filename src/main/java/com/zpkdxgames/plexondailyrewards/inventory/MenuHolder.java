@@ -8,9 +8,14 @@ import java.util.Map;
 
 public final class MenuHolder implements InventoryHolder {
     public enum Type {
+        DASHBOARD,
         REWARDS,
         AUTHOR,
-        ADMIN
+        ADMIN,
+        SETTINGS,
+        WORLD_SETTINGS,
+        TIER_SETTINGS,
+        TIER_EDITOR
     }
 
     private final Type type;
@@ -20,6 +25,7 @@ public final class MenuHolder implements InventoryHolder {
     private final Type returnType;
     private final Map<Integer, Integer> days = new HashMap<>();
     private final Map<Integer, String> tiers = new HashMap<>();
+    private final Map<Integer, String> worlds = new HashMap<>();
     private final Map<Integer, MenuAction> actions = new HashMap<>();
     private Inventory inventory;
 
@@ -78,6 +84,10 @@ public final class MenuHolder implements InventoryHolder {
 
     public Map<Integer, String> tiers() {
         return tiers;
+    }
+
+    public Map<Integer, String> worlds() {
+        return worlds;
     }
 
     public Map<Integer, MenuAction> actions() {

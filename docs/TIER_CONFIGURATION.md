@@ -22,6 +22,17 @@ eligibility:
   # Optional additional permission gate; blank means no extra gate.
   permission: ""
 
+availability:
+  enabled: true
+  monthly-window:
+    # INHERIT, ENABLED, or DISABLED.
+    mode: INHERIT
+    # -1 inherits the root/effective value.
+    start-day: -1
+    end-day: -1
+  # -1 inherits, 0 is unlimited, 1-31 is the per-player monthly cap.
+  monthly-claim-limit: -1
+
 calendar:
   # Empty values inherit settings.timezone and settings.reset-hour.
   timezone: "America/Sao_Paulo"
@@ -29,8 +40,12 @@ calendar:
   reset-on-missed-day: true
   cycle-after-last-day: true
 
+# Trusted MiniMessage fragments available while this tier is rendered.
+placeholders:
+  track_name: "<gradient:#55ff55:#00aaaa><bold>Survival</bold></gradient>"
+
 gui:
-  title: "<dark_gray>Daily Rewards <gray>• <green>Survival"
+  title: "<dark_gray>Daily Rewards <gray>• <track_name>"
   menu-icon:
     material: PLAYER_HEAD
     texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
@@ -95,11 +110,17 @@ Use `GROUP_OR_WORLD` or `GROUP_AND_WORLD` if the same track should also consider
 | `eligibility.groups` | Group names or wildcard patterns |
 | `eligibility.worlds` | World names or wildcard patterns |
 | `eligibility.permission` | Optional additional permission gate |
+| `availability.enabled` | Baseline availability for this tier |
+| `availability.monthly-window.mode` | `INHERIT`, `ENABLED`, or `DISABLED` |
+| `availability.monthly-window.start-day` | First claim day, or `-1` to inherit |
+| `availability.monthly-window.end-day` | Last claim day, or `-1` to inherit |
+| `availability.monthly-claim-limit` | `-1` inherit, `0` unlimited, or `1`–`31` |
 | `calendar.timezone` | Java `ZoneId`, or empty to inherit |
 | `calendar.reset-hour` | Hour `0`–`23`, or `-1` to inherit |
 | `calendar.reset-on-missed-day` | Return to Day 1 after skipping a calendar day |
 | `calendar.cycle-after-last-day` | Repeat at Day 1 after the final reward |
-| `gui.title` | Reward inventory title |
+| `placeholders.<name>` | Tier-scoped trusted MiniMessage fragment |
+| `gui.title` | Reward inventory title; supports tier tags |
 | `gui.menu-icon` | Icon used by the admin tier browser |
 
 If `cycle-after-last-day` is `false`, the track remains completed after its last
@@ -136,15 +157,46 @@ as needed; the GUI paginates them using `gui.day-slots` from the root config.
 `texture` is applied only when `material: PLAYER_HEAD`. The configured texture
 takes precedence over `profile-name`.
 
-## Placeholders
+`profile-name` supports runtime MiniMessage placeholders. For example,
+`profile-name: "<player>"` displays the current viewer's skin on a GUI profile
+card.
 
-Tier GUI text, reward icons/items, commands, and messages support the relevant
-values from:
+## Live tier overrides
 
-- `<player>` / `{player}` / `%player%`
-- `<uuid>` / `{uuid}` / `%uuid%`
-- `<tier>` / `{tier}` / `%tier%`
-- `<day>` / `{day}` / `%day%`
+Staff with `plexondailyrewards.settings.tier` can edit a tier from the control
+center. Left-clicking a tier cycles its state, right-click opens its detailed
+editor, middle-click restores inheritance, and shift-click changes numeric
+values by five.
 
-Angle-bracket placeholders are intended for MiniMessage text. Braced and percent
-placeholders are intended for reward commands.
+These edits are written to root-level `runtime-settings.yml`; they do not rewrite
+the tier file. Effective precedence is root config → live global override → tier
+config → live tier override.
+
+## MiniMessage and placeholders
+
+Tier GUI text, reward icons/items, claim messages, sounds, and commands receive
+the current player, tier, reward day, streak, totals, calendar, group, world, and
+reset context.
+
+MiniMessage text uses angle-bracket tags:
+
+```yaml
+name: "<track_name> <gold>Day <day>"
+lore:
+  - "<gray>Claimant: <white><player>"
+  - "<gray>Streak: <white><streak>"
+  - "<gray>Reset: <white><time_until_reset>"
+```
+
+Reward commands use `{name}` or `%name%`:
+
+```yaml
+commands:
+  - "[console] say {player} claimed {tier} Day {day}"
+  - "[console] eco give %player% 500"
+```
+
+Installed PlaceholderAPI expansions may also be used in both formatted text and
+commands. The full list, tier-scoped custom-tag rules, and
+`%plexondailyrewards_*%` output API are documented in
+[Placeholder and MiniMessage reference](PLACEHOLDERS.md).

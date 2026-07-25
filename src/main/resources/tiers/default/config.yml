@@ -12,6 +12,16 @@ eligibility:
   # automatically uses plexondailyrewards.tier.default.
   permission: ""
 
+# Per-tier availability inherits config.yml unless explicitly overridden here.
+availability:
+  enabled: true
+  monthly-window:
+    mode: INHERIT
+    start-day: -1
+    end-day: -1
+  # -1 inherits config.yml; 0 is unlimited; 1-31 is a monthly cap.
+  monthly-claim-limit: -1
+
 calendar:
   # Empty inherits settings.timezone and settings.reset-hour from config.yml.
   timezone: ""
@@ -19,12 +29,16 @@ calendar:
   reset-on-missed-day: false
   cycle-after-last-day: true
 
+# Tier tags override equally named global custom tags while this track is shown.
+placeholders:
+  track_name: "<gradient:#d69b62:#8b5a2b><bold>Default</bold></gradient>"
+
 gui:
-  title: "<dark_gray>Daily Rewards <gray>• <gold>Default"
+  title: "<dark_gray>Daily Rewards <gray>• <track_name>"
   menu-icon:
     material: PLAYER_HEAD
     texture: "8351e505989838e27287e7afbc7f97e796cab5f3598a76160c131c940d0c5"
-    name: "<gradient:#d69b62:#8b5a2b><bold>Default Rewards</bold></gradient>"
+    name: "<track_name> <gold>Rewards"
     lore:
       - "<gray>A balanced seven-day reward cycle."
 

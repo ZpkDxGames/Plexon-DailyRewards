@@ -33,9 +33,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
 public final class ClaimDataStore {
-    private static final String HEADER =
+    private static final String HEADER_LINE =
             "operation,uuid,tier,last_claim_epoch_day,next_day,last_claimed_day,"
-                    + "streak,total_claims,last_known_name,updated_at_epoch_millis\n";
+                    + "streak,total_claims,last_known_name,updated_at_epoch_millis,"
+                    + "claim_month,claims_in_month";
+    private static final String HEADER = HEADER_LINE + "\n";
 
     private final PlexonDailyRewardsPlugin plugin;
     private final ConfigManager config;
@@ -73,6 +75,7 @@ public final class ClaimDataStore {
         }
 
         long validRows = 0;
+        boolean migrationNeeded = false;
         long lineNumber = 1;
         try (BufferedReader reader = Files.newBufferedReader(dataFile, StandardCharsets.UTF_8)) {
             String header = reader.readLine();
@@ -86,6 +89,7 @@ public final class ClaimDataStore {
                 );
                 return;
             }
+            migrationNeeded = !HEADER_LINE.equals(header);
             String line;
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
@@ -93,7 +97,9 @@ public final class ClaimDataStore {
                     continue;
                 }
                 try {
-                    applyLoadedRow(parseCsv(line));
+                    List<String> columns = parseCsv(line);
+                    migrationNeeded |= columns.size() == 10;
+                    applyLoadedRow(columns);
                     validRows++;
                 } catch (RuntimeException exception) {
                     plugin.getLogger().warning(
@@ -103,6 +109,10 @@ public final class ClaimDataStore {
             }
         }
         appendedUpdates.set(Math.max(0, validRows - progress.size()));
+        if (migrationNeeded) {
+            compact();
+            plugin.getLogger().info("Migrated claim data to the monthly-count storage format.");
+        }
         plugin.getLogger().info("Loaded " + progress.size() + " daily-reward progress record(s).");
     }
 
@@ -241,8 +251,8 @@ public final class ClaimDataStore {
     }
 
     private void applyLoadedRow(List<String> columns) {
-        if (columns.size() != 10) {
-            throw new IllegalArgumentException("expected 10 columns, found " + columns.size());
+        if (columns.size() != 10 && columns.size() != 12) {
+            throw new IllegalArgumentException("expected 10 or 12 columns, found " + columns.size());
         }
         String operation = columns.get(0);
         ClaimKey key = new ClaimKey(UUID.fromString(columns.get(1)), columns.get(2));
@@ -253,15 +263,25 @@ public final class ClaimDataStore {
         if (!operation.equals("UPSERT")) {
             throw new IllegalArgumentException("unknown operation '" + operation + "'");
         }
+        long lastClaimEpochDay = Long.parseLong(columns.get(3));
+        int claimMonth = columns.size() == 12 ? Integer.parseInt(columns.get(10)) : 0;
+        int claimsInMonth = columns.size() == 12 ? Integer.parseInt(columns.get(11)) : 0;
+        if (columns.size() == 10 && lastClaimEpochDay != ClaimProgress.NEVER_CLAIMED) {
+            java.time.LocalDate lastClaimDate = java.time.LocalDate.ofEpochDay(lastClaimEpochDay);
+            claimMonth = lastClaimDate.getYear() * 100 + lastClaimDate.getMonthValue();
+            claimsInMonth = 1;
+        }
         ClaimProgress value = new ClaimProgress(
                 key,
-                Long.parseLong(columns.get(3)),
+                lastClaimEpochDay,
                 Integer.parseInt(columns.get(4)),
                 Integer.parseInt(columns.get(5)),
                 Integer.parseInt(columns.get(6)),
                 Long.parseLong(columns.get(7)),
                 columns.get(8),
-                Long.parseLong(columns.get(9))
+                Long.parseLong(columns.get(9)),
+                claimMonth,
+                claimsInMonth
         );
         progress.put(key, value);
     }
@@ -337,7 +357,9 @@ public final class ClaimDataStore {
                 Integer.toString(value.streak()),
                 Long.toString(value.totalClaims()),
                 value.lastKnownName(),
-                Long.toString(value.updatedAtEpochMillis())
+                Long.toString(value.updatedAtEpochMillis()),
+                Integer.toString(value.claimMonth()),
+                Integer.toString(value.claimsInMonth())
         );
     }
 
@@ -352,7 +374,9 @@ public final class ClaimDataStore {
                 "0",
                 "0",
                 "",
-                Long.toString(timestamp)
+                Long.toString(timestamp),
+                "0",
+                "0"
         );
     }
 

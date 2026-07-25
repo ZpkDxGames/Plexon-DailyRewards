@@ -8,18 +8,29 @@ eligibility:
   worlds: []
   permission: ""
 
+availability:
+  enabled: true
+  monthly-window:
+    mode: INHERIT
+    start-day: -1
+    end-day: -1
+  monthly-claim-limit: -1
+
 calendar:
   timezone: ""
   reset-hour: -1
   reset-on-missed-day: false
   cycle-after-last-day: true
 
+placeholders:
+  track_name: "<gradient:#f5f5f5:#8f9aa6><bold>VIP</bold></gradient>"
+
 gui:
-  title: "<dark_gray>Daily Rewards <gray>• <white>VIP"
+  title: "<dark_gray>Daily Rewards <gray>• <track_name>"
   menu-icon:
     material: PLAYER_HEAD
     texture: "ebdf8d53bdb932c223c627bbb8c1e0c5e351a616cd8056929c66e6dce44433db"
-    name: "<gradient:#f5f5f5:#8f9aa6><bold>VIP Rewards</bold></gradient>"
+    name: "<track_name> <white>Rewards"
     lore: ["<gray>Enhanced rewards for the VIP group."]
 
 rewards:

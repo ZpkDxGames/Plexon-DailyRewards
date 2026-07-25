@@ -1,8 +1,39 @@
-# Plexon DailyRewards 1.0.0
+# Plexon DailyRewards 1.2.0
 # MiniMessage formatting: https://docs.papermc.io/adventure/minimessage/format/
 # Every tier has its own file at tiers/<tier-id>/config.yml.
 
-config-version: 1
+config-version: 3
+
+text:
+  minimessage:
+    # Every standard MiniMessage tag is enabled. Strict mode requires explicitly
+    # closing tags and disables <reset>; keep false for the usual lenient syntax.
+    strict: false
+    # Logs MiniMessage parser diagnostics. Enable only while troubleshooting.
+    debug: false
+  placeholderapi:
+    # Optional: reads placeholders from other expansions and registers
+    # %plexondailyrewards_*% when PlaceholderAPI is installed.
+    enabled: true
+    # Trusted PlaceholderAPI output may itself contain MiniMessage formatting.
+    parse-output-as-minimessage: true
+    # Protects scoreboard/tab-list performance when several Plexon placeholders
+    # are requested together. Maximum accepted value is 5000 ms.
+    cache-milliseconds: 500
+  placeholders:
+    boolean-true: "yes"
+    boolean-false: "no"
+    empty-value: "none"
+    reset-time-format: "yyyy-MM-dd HH:mm z"
+    # Available tokens: {days}, {hours}, {clock_hours}, {minutes}, {seconds}.
+    duration-format: "{hours}h {minutes}m {seconds}s"
+  # Custom tags work in every message, GUI title, item name/lore, and reward
+  # claim message. Values are trusted MiniMessage fragments and can include
+  # runtime tags or PlaceholderAPI placeholders.
+  custom-placeholders:
+    server_name: "<gradient:#46d3ff:#8b5cf6><bold>Plexon Network</bold></gradient>"
+    website: "<aqua>github.com/ZpkDxGames</aqua>"
+    discord: "<light_purple>discord.gg/your-server</light_purple>"
 
 settings:
   # Used unless a tier overrides calendar.timezone.
@@ -17,6 +48,28 @@ settings:
     enabled: true
     delay-ticks: 40
     auto-open-gui: false
+
+# Availability is evaluated after tier eligibility and before a claim is saved.
+# In-game overrides are stored separately, so this file remains safe to maintain
+# through source control or a deployment system.
+availability:
+  enabled: true
+  bypass-permission: "plexondailyrewards.bypass-availability"
+  runtime-settings-file: "runtime-settings.yml"
+  monthly-window:
+    # When enabled, players can only claim between start-day and end-day.
+    # Day 31 automatically clamps to 28, 29, or 30 in shorter months.
+    enabled: false
+    start-day: 1
+    end-day: 31
+  # Maximum claims per player, tier, and calendar month. 0 is unlimited.
+  monthly-claim-limit: 0
+  worlds:
+    default-available: true
+    # Exact names and trailing wildcards are supported. The most specific match wins.
+    overrides:
+      "event_*": true
+      "build_world": false
 
 tier-selection:
   # GROUP, PERMISSION, WORLD, GROUP_OR_WORLD, or GROUP_AND_WORLD.
@@ -41,6 +94,94 @@ storage:
   compaction-threshold-updates: 10000
   shutdown-wait-seconds: 10
 
+dashboard:
+  title: "<dark_gray>Plexon DailyRewards <gray>• <tier_display>"
+  rows: 6
+  background:
+    material: BLUE_STAINED_GLASS_PANE
+    name: " "
+  profile:
+    slot: 10
+    material: PLAYER_HEAD
+    profile-name: "<player>"
+    name: "<gradient:#46d3ff:#8b5cf6><bold><player>'s Rewards</bold></gradient>"
+    lore:
+      - "<gray>Group: <white><group>"
+      - "<gray>World: <white><world>"
+      - "<gray>Track: <white><tier_display>"
+  availability:
+    slot: 12
+    material: RECOVERY_COMPASS
+    name: "<aqua><bold>Claim Availability</bold>"
+    lore:
+      - "<gray>Available now: <white><availability>"
+      - "<gray>Reason: <white><availability_reason>"
+      - "<gray>World claims: <white><world_claims>"
+      - "<gray>Window: <white><window_start>-<window_end>"
+  progress:
+    slot: 14
+    material: EXPERIENCE_BOTTLE
+    name: "<light_purple><bold>Your Progress</bold>"
+    lore:
+      - "<gray>Next reward: <white>Day <next_day>/<cycle_days>"
+      - "<gray>Current streak: <white><streak>"
+      - "<gray>Total claims: <white><total_claims>"
+      - "<gray>Next reset: <white><time_until_reset>"
+  month:
+    slot: 16
+    material: CLOCK
+    name: "<yellow><bold>Monthly Schedule</bold>"
+    lore:
+      - "<gray>Reward date: <white><month_day>/<month_days>"
+      - "<gray>Claims this month: <white><monthly_claims>"
+      - "<gray>Monthly limit: <white><monthly_claim_limit>"
+      - "<gray>Claims remaining: <white><monthly_claims_left>"
+  buttons:
+    calendar:
+      slot: 30
+      material: PLAYER_HEAD
+      texture: "b86b9d58bcd1a555f93e7d8659159cfd25b8dd6e9bce1e973822824291862"
+      name: "<yellow><bold>Reward Calendar</bold>"
+      lore: ["<gray>Browse every day and reward in this track.", "", "<yellow>Click to open."]
+    claim:
+      slot: 32
+      material: PLAYER_HEAD
+      texture: "a79a5c95ee17abfef45c8dc224189964944d560f19a44f19f8a46aef3fee4756"
+      name: "<green><bold>Claim Today's Reward</bold>"
+      lore:
+        - "<gray>Status: <white><status>"
+        - "<gray>Day: <white><next_day>"
+        - ""
+        - "<green>Click to claim."
+    claim-all:
+      slot: 34
+      material: CHEST_MINECART
+      name: "<gradient:#46d3ff:#8b5cf6><bold>Claim Every Track</bold></gradient>"
+      lore: ["<gray>Available tiers: <white><available_tiers>", "", "<yellow>Click to claim all."]
+    author:
+      slot: 46
+      material: PLAYER_HEAD
+      profile-name: "ZpkDxGames"
+      name: "<gradient:#f59e0b:#8b5cf6><bold>About the Creator</bold></gradient>"
+      lore: ["<gray>Plugin, author, GitHub, and Plexon family."]
+    admin:
+      slot: 48
+      material: ENDER_EYE
+      name: "<red><bold>Tier Preview</bold>"
+      lore: ["<gray>Preview every configured reward track."]
+    settings:
+      slot: 50
+      material: PLAYER_HEAD
+      texture: "b86b9d58bcd1a555f93e7d8659159cfd25b8dd6e9bce1e973822824291862"
+      name: "<gold><bold>Live Control Center</bold>"
+      lore:
+        - "<gray>Availability, worlds, tiers, and limits."
+        - "<dark_gray>Only visible with settings permission."
+    refresh:
+      slot: 52
+      material: CLOCK
+      name: "<aqua>Refresh dashboard"
+
 gui:
   rows: 6
   # Day icons are paginated through these slots.
@@ -48,6 +189,29 @@ gui:
   background:
     material: BLACK_STAINED_GLASS_PANE
     name: " "
+  information:
+    profile:
+      slot: 0
+      material: PLAYER_HEAD
+      profile-name: "<player>"
+      name: "<aqua><bold><player></bold>"
+      lore: ["<gray>Tier: <white><tier_display>", "<gray>World: <white><world>"]
+    availability:
+      slot: 4
+      material: RECOVERY_COMPASS
+      name: "<yellow><bold>Availability</bold>"
+      lore:
+        - "<gray>Gate: <white><availability>"
+        - "<gray>Reason: <white><availability_reason>"
+        - "<gray>Monthly: <white><monthly_claims>/<monthly_claim_limit>"
+    progress:
+      slot: 8
+      material: EXPERIENCE_BOTTLE
+      name: "<light_purple><bold>Progress</bold>"
+      lore:
+        - "<gray>Streak: <white><streak>"
+        - "<gray>Total: <white><total_claims>"
+        - "<gray>Reset: <white><time_until_reset>"
   buttons:
     previous-page:
       slot: 48
@@ -79,6 +243,25 @@ gui:
       lore:
         - "<gray>Created by <white>ZpkDxGames</white>"
         - "<yellow>Click for plugin and author information."
+    refresh:
+      slot: 47
+      material: CLOCK
+      name: "<aqua>Refresh"
+      lore:
+        - "<gray>Update every reward status and placeholder."
+    claim-all:
+      slot: 51
+      material: PLAYER_HEAD
+      texture: "a79a5c95ee17abfef45c8dc224189964944d560f19a44f19f8a46aef3fee4756"
+      name: "<green><bold>Claim all available</bold>"
+      lore:
+        - "<gray>Claims every eligible reward track"
+        - "<gray>that is currently available."
+    dashboard:
+      slot: 46
+      material: NETHER_STAR
+      name: "<aqua><bold>Dashboard</bold>"
+      lore: ["<gray>Return to the reward overview."]
   status:
     available:
       # Empty preserves the custom texture from the tier's reward icon.
@@ -103,12 +286,160 @@ gui:
         - "<gray>Claim the earlier days first."
       glow: false
     waiting:
-      texture: "a79a5c95ee17abfef45c8dc224189964944d560f19a44f19f8a46aef3fee4756"
+      texture: "b86b9d58bcd1a555f93e7d8659159cfd25b8dd6e9bce1e973822824291862"
       name-suffix: " <yellow>⌛ Tomorrow"
       lore:
         - ""
         - "<yellow>Your reward for today is already claimed."
       glow: false
+    unavailable:
+      texture: "b86b9d58bcd1a555f93e7d8659159cfd25b8dd6e9bce1e973822824291862"
+      name-suffix: " <gold>⚠ Unavailable"
+      lore:
+        - ""
+        - "<gold>Claims are currently closed."
+        - "<gray>Reason: <white><availability_reason>"
+      glow: false
+
+settings-gui:
+  title: "<dark_gray>DailyRewards <gray>• <gold>Control Center"
+  rows: 6
+  background:
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+  information:
+    slot: 4
+    material: KNOWLEDGE_BOOK
+    name: "<gradient:#46d3ff:#8b5cf6><bold>Live Configuration</bold></gradient>"
+    lore:
+      - "<gray>Changes apply immediately and save asynchronously."
+      - "<gray>Middle-click restores inheritance."
+      - "<gray>Shift-click changes numeric values by five."
+      - ""
+      - "<gray>World overrides: <white><world_override_count>"
+      - "<gray>Tier overrides: <white><tier_override_count>"
+  global:
+    state:
+      slot: 19
+      material: REDSTONE_TORCH
+      name: "<red><bold>Master Claim State</bold>"
+      lore: ["<gray>Override: <white><global_state_override>", "", "<yellow>Left/right-click to cycle.", "<gray>Middle-click: inherit"]
+    window:
+      slot: 10
+      material: DAYLIGHT_DETECTOR
+      name: "<yellow><bold>Monthly Window</bold>"
+      lore: ["<gray>Override: <white><global_window_override>", "", "<yellow>Left/right-click to cycle.", "<gray>Middle-click: inherit"]
+    start-day:
+      slot: 12
+      material: LIME_DYE
+      name: "<green><bold>First Claim Day</bold>"
+      lore: ["<gray>Override: <white><global_start_override>", "<gray>Effective: <white><window_start>", "", "<yellow>Left + / Right − / Middle inherit"]
+    end-day:
+      slot: 14
+      material: ORANGE_DYE
+      name: "<gold><bold>Last Claim Day</bold>"
+      lore: ["<gray>Override: <white><global_end_override>", "<gray>Effective: <white><window_end>", "", "<yellow>Left + / Right − / Middle inherit"]
+    monthly-limit:
+      slot: 16
+      material: COMPARATOR
+      name: "<aqua><bold>Monthly Claim Limit</bold>"
+      lore: ["<gray>Override: <white><global_limit_override>", "<gray>Effective: <white><monthly_claim_limit>", "<gray>0 means unlimited.", "", "<yellow>Left + / Right − / Middle inherit"]
+  buttons:
+    worlds:
+      slot: 29
+      material: GRASS_BLOCK
+      name: "<green><bold>World Availability</bold>"
+      lore: ["<gray>Allow, deny, or inherit per loaded world."]
+    tiers:
+      slot: 31
+      material: AMETHYST_SHARD
+      name: "<light_purple><bold>Tier Availability</bold>"
+      lore: ["<gray>Configure independent tier windows and limits."]
+    admin:
+      slot: 33
+      material: ENDER_EYE
+      name: "<red><bold>Tier Preview</bold>"
+    back:
+      slot: 49
+      material: ARROW
+      name: "<yellow>Back to dashboard"
+  worlds:
+    title: "<dark_gray>World Availability <gray>• <page>/<pages>"
+    rows: 6
+    slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43]
+    entry:
+      material: PLAYER_HEAD
+      texture: "8351e505989838e27287e7afbc7f97e796cab5f3598a76160c131c940d0c5"
+      name: "<aqua><bold><world></bold>"
+      lore:
+        - "<gray>Environment: <white><environment>"
+    entry-status:
+      - "<gray>Override: <white><override>"
+      - "<gray>Effective: <white><effective>"
+      - ""
+      - "<yellow>Left/right-click to cycle."
+      - "<gray>Middle-click restores inheritance."
+    back:
+      slot: 49
+      material: ARROW
+      name: "<yellow>Back to control center"
+  tiers:
+    title: "<dark_gray>Tier Availability <gray>• <page>/<pages>"
+    rows: 6
+    slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43]
+    entry-lore:
+      - ""
+      - "<gray>Override: <white><override>"
+      - "<gray>Effective: <white><effective>"
+      - ""
+      - "<yellow>Left-click: cycle state"
+      - "<aqua>Right-click: detailed editor"
+      - "<gray>Middle-click: inherit"
+    back:
+      slot: 49
+      material: ARROW
+      name: "<yellow>Back to control center"
+  tier-editor:
+    title: "<dark_gray>Tier Settings <gray>• <tier_display>"
+    rows: 5
+    information:
+      slot: 4
+      material: PLAYER_HEAD
+      texture: "b86b9d58bcd1a555f93e7d8659159cfd25b8dd6e9bce1e973822824291862"
+      name: "<gold><bold><tier_display></bold>"
+      lore:
+        - "<gray>Availability: <white><availability>"
+        - "<gray>Reason: <white><availability_reason>"
+        - "<gray>Effective window: <white><window_start>-<window_end>"
+    state:
+      slot: 11
+      material: LEVER
+      name: "<yellow><bold>Tier State</bold>"
+      lore: ["<gray>Override: <white><tier_state_override>", "", "<yellow>Left/right cycle • Middle inherit"]
+    window:
+      slot: 13
+      material: DAYLIGHT_DETECTOR
+      name: "<yellow><bold>Monthly Window</bold>"
+      lore: ["<gray>Override: <white><tier_window_override>", "", "<yellow>Left/right cycle • Middle inherit"]
+    start-day:
+      slot: 15
+      material: LIME_DYE
+      name: "<green><bold>First Day</bold>"
+      lore: ["<gray>Override: <white><tier_start_override>", "<gray>Effective: <white><window_start>", "", "<yellow>Left + / Right − / Middle inherit"]
+    end-day:
+      slot: 21
+      material: ORANGE_DYE
+      name: "<gold><bold>Last Day</bold>"
+      lore: ["<gray>Override: <white><tier_end_override>", "<gray>Effective: <white><window_end>", "", "<yellow>Left + / Right − / Middle inherit"]
+    monthly-limit:
+      slot: 23
+      material: COMPARATOR
+      name: "<aqua><bold>Monthly Limit</bold>"
+      lore: ["<gray>Override: <white><tier_limit_override>", "<gray>Effective: <white><monthly_claim_limit>", "", "<yellow>Left + / Right − / Middle inherit"]
+    back:
+      slot: 40
+      material: ARROW
+      name: "<yellow>Back to tiers"
 
 author-page:
   title: "<dark_gray>About Plexon DailyRewards"
@@ -132,8 +463,9 @@ author-page:
       - "<gray>Version: <white><version>"
       - "<gray>Platform: <white>Paper 26.2"
       - ""
-      - "<gray>Tiered, world-aware and designed"
-      - "<gray>for busy production servers."
+      - "<gray>Tiered, world-aware, MiniMessage-native,"
+      - "<gray>and designed for busy production servers."
+      - "<gray>Includes monthly limits and a live control center."
   github:
     slot: 15
     material: PLAYER_HEAD
@@ -171,6 +503,9 @@ messages:
   already-claimed: "<prefix><yellow>You already claimed today's <white><tier></white> reward."
   claim-pending: "<prefix><yellow>Your claim is already being securely saved."
   claim-success: "<prefix><green>Claimed <white><tier></white> Day <white><day></white>!"
+  claim-all-started: "<prefix><green>Started <white><count></white> available reward claim(s)."
+  nothing-to-claim: "<prefix><yellow>You have no available rewards to claim right now."
+  availability-closed: "<prefix><gold>Claims for <white><tier></white> are unavailable: <white><availability_reason></white>. Window: <white><window_start>-<window_end></white>; monthly claims: <white><monthly_claims>/<monthly_claim_limit></white>."
   cycle-complete: "<prefix><green>You completed the <white><tier></white> reward track."
   claim-storage-failed: "<prefix><red>Your claim could not be saved, so no reward was issued. Please try again."
   inventory-full: "<prefix><yellow>Make enough inventory space before claiming this reward."
@@ -182,17 +517,54 @@ messages:
   reload-failed: "<prefix><red>Reload failed. The previous valid configuration is still active; check the console."
   saved: "<prefix><green>Reward data was compacted and saved."
   save-failed: "<prefix><red>Reward data could not be compacted; check the console."
+  settings-updated: "<prefix><green>Updated <white><setting></white>. The change is active and is being saved."
+  invalid-setting-value: "<prefix><red><white><value></white> is not valid for that setting."
+  invalid-world: "<prefix><red>Loaded world <white><world></white> was not found."
   author-link: "<prefix><gradient:#f59e0b:#8b5cf6>Created by ZpkDxGames</gradient> <dark_gray>—</dark_gray> <click:open_url:'https://github.com/ZpkDxGames'><hover:show_text:'<yellow>Open GitHub'><aqua><underlined>github.com/ZpkDxGames</underlined></aqua></hover></click>"
-  status: "<prefix><gray>Tier: <white><tier></white> | Next day: <white><day></white> | Streak: <white><streak></white> | Claimed today: <white><claimed_today></white>"
+  status: "<prefix><gray>Tier: <white><tier></white> | Day: <white><day></white> | Streak: <white><streak></white> | Claim: <white><status></white> | Gate: <white><availability_reason></white> | Month: <white><monthly_claims>/<monthly_claim_limit></white>"
+  settings-help:
+    - "<gradient:#46d3ff:#8b5cf6><bold>DailyRewards Live Settings</bold></gradient>"
+    - "<gray>/dailyrewards settings <white>— Open the control center"
+    - "<gray>/dailyrewards settings availability <on|off|inherit>"
+    - "<gray>/dailyrewards settings window <on|off|inherit>"
+    - "<gray>/dailyrewards settings start <1-31|inherit>"
+    - "<gray>/dailyrewards settings end <1-31|inherit>"
+    - "<gray>/dailyrewards settings limit <0-31|inherit>"
+    - "<gray>/dailyrewards settings world <world> <allow|deny|inherit>"
+    - "<gray>/dailyrewards settings tier <tier> <enable|disable|inherit>"
+    - "<gray>/dailyrewards settings tier <tier> <window|start|end|limit> <value>"
+  placeholder-preview:
+    - "<gradient:#46d3ff:#8b5cf6><bold>Plexon Placeholder Preview</bold></gradient>"
+    - "<gray>Tier: <white><tier_display></white> <dark_gray>(<tier>)"
+    - "<gray>Group / world: <white><group></white> <dark_gray>/</dark_gray> <white><world>"
+    - "<gray>Next day: <white><next_day>/<cycle_days></white> | Streak: <white><streak>"
+    - "<gray>Claimed today: <white><claimed_today></white> | Available: <white><available>"
+    - "<gray>Next reset: <white><reset_time></white> <dark_gray>(<time_until_reset>)"
+    - "<gray>PlaceholderAPI: <white><placeholderapi>"
+  diagnostics:
+    - "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards Diagnostics</bold></gradient>"
+    - "<gray>Plugin: <white><version></white> | Java: <white><java_version>"
+    - "<gray>Server: <white><server_version>"
+    - "<gray>Tiers: <white><tiers></white> | Records: <white><records></white> | Pending: <white><pending>"
+    - "<gray>Selection: <white><tier_mode></white> / <white><access_mode>"
+    - "<gray>PlaceholderAPI: <white><placeholderapi></white> | Custom tags: <white><custom_placeholders>"
+    - "<gray>Live overrides: <white><world_overrides></white> world / <white><tier_overrides></white> tier"
+    - "<green>No repeating tasks or synchronous database writes are used."
   help:
     - "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards</bold></gradient>"
     - "<gray>/dailyrewards <white>— Open your rewards"
+    - "<gray>/dailyrewards calendar [tier] <white>— Open the reward calendar"
     - "<gray>/dailyrewards claim <white>— Claim today's reward"
+    - "<gray>/dailyrewards claimall <white>— Claim every available eligible tier"
     - "<gray>/dailyrewards status <white>— View your progress"
+    - "<gray>/dailyrewards placeholders [tier] <white>— Preview current placeholders"
     - "<gray>/dailyrewards info <white>— About the plugin and author"
+    - "<gray>/dailyrewards settings <white>— Permission-aware live control center"
     - "<gray>/dailyrewards admin <white>— Admin tier browser"
     - "<gray>/dailyrewards preview <tier> <white>— Preview a tier"
     - "<gray>/dailyrewards forceclaim <player> [tier] [day] <white>— Force a claim"
     - "<gray>/dailyrewards reset <player> [tier|all] <white>— Reset progress"
     - "<gray>/dailyrewards reload <white>— Reload all configuration"
     - "<gray>/dailyrewards save <white>— Compact stored claim data"
+    - "<gray>/dailyrewards parse <message> <white>— Test MiniMessage formatting"
+    - "<gray>/dailyrewards diagnostics <white>— View plugin diagnostics"

@@ -4,5 +4,6 @@ public enum ClaimStatus {
     AVAILABLE,
     CLAIMED,
     LOCKED,
-    WAITING
+    WAITING,
+    UNAVAILABLE
 }

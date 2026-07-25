@@ -69,4 +69,27 @@ class ClaimProgressTest {
         assertEquals(1, result.streak());
         assertEquals(4, result.nextDay() - 1);
     }
+
+    @Test
+    void countsClaimsWithinTheSameMonth() {
+        ClaimProgress first = ClaimProgress.fresh(key, "Player")
+                .claim(100, 1, 7, true, "Player", 1_000, 202607);
+        ClaimProgress second = first
+                .claim(101, 2, 7, true, "Player", 2_000, 202607);
+
+        assertEquals(2, second.claimsInMonth(202607));
+        assertEquals(0, second.claimsInMonth(202608));
+    }
+
+    @Test
+    void resetsMonthlyCountWhenTheMonthChanges() {
+        ClaimProgress july = ClaimProgress.fresh(key, "Player")
+                .claim(100, 1, 7, true, "Player", 1_000, 202607)
+                .claim(101, 2, 7, true, "Player", 2_000, 202607);
+        ClaimProgress august = july
+                .claim(102, 3, 7, true, "Player", 3_000, 202608);
+
+        assertEquals(1, august.claimsInMonth(202608));
+        assertEquals(0, august.claimsInMonth(202607));
+    }
 }
