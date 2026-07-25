@@ -1,0 +1,134 @@
+# Folder name is the tier ID: "default"
+enabled: true
+priority: 0
+display-name: "<gradient:#d69b62:#8b5a2b><bold>Default Rewards</bold></gradient>"
+
+eligibility:
+  # Used by GROUP, GROUP_OR_WORLD, and GROUP_AND_WORLD modes.
+  groups: [default, member]
+  # Used by WORLD modes. Supports "*" and a trailing wildcard such as "survival_*".
+  worlds: []
+  # Optional extra gate in GROUP/WORLD modes. In PERMISSION mode, an empty value
+  # automatically uses plexondailyrewards.tier.default.
+  permission: ""
+
+calendar:
+  # Empty inherits settings.timezone and settings.reset-hour from config.yml.
+  timezone: ""
+  reset-hour: -1
+  reset-on-missed-day: false
+  cycle-after-last-day: true
+
+gui:
+  title: "<dark_gray>Daily Rewards <gray>• <gold>Default"
+  menu-icon:
+    material: PLAYER_HEAD
+    texture: "8351e505989838e27287e7afbc7f97e796cab5f3598a76160c131c940d0c5"
+    name: "<gradient:#d69b62:#8b5a2b><bold>Default Rewards</bold></gradient>"
+    lore:
+      - "<gray>A balanced seven-day reward cycle."
+
+rewards:
+  1:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<gold><bold>Day <day></bold> <gray>• Starter Supplies"
+      lore: ["<gray>8 Bread", "<gray>25 Experience Points"]
+    items:
+      - material: BREAD
+        amount: 8
+    experience:
+      points: 25
+      levels: 0
+    commands: []
+    claim-message: "<prefix><green>Starter supplies delivered!"
+    sound: "entity.player.levelup"
+
+  2:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<gold><bold>Day <day></bold> <gray>• Iron Pack"
+      lore: ["<gray>12 Iron Ingots", "<gray>32 Torches"]
+    items:
+      - material: IRON_INGOT
+        amount: 12
+      - material: TORCH
+        amount: 32
+    experience: {points: 0, levels: 0}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  3:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<gold><bold>Day <day></bold> <gray>• Farming Pack"
+      lore: ["<gray>16 Golden Carrots", "<gray>2 Experience Levels"]
+    items:
+      - material: GOLDEN_CARROT
+        amount: 16
+    experience: {points: 0, levels: 2}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  4:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<gold><bold>Day <day></bold> <gray>• Redstone Pack"
+      lore: ["<gray>24 Redstone Dust", "<gray>4 Experience Levels"]
+    items:
+      - material: REDSTONE
+        amount: 24
+    experience: {points: 0, levels: 4}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  5:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<gold><bold>Day <day></bold> <gray>• Emerald Pack"
+      lore: ["<gray>8 Emeralds", "<gray>5 Experience Levels"]
+    items:
+      - material: EMERALD
+        amount: 8
+    experience: {points: 0, levels: 5}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  6:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<gold><bold>Day <day></bold> <gray>• Enchanting Pack"
+      lore: ["<gray>8 Lapis Lazuli", "<gray>8 Experience Levels"]
+    items:
+      - material: LAPIS_LAZULI
+        amount: 8
+    experience: {points: 0, levels: 8}
+    commands: []
+    claim-message: ""
+    sound: "block.enchantment_table.use"
+
+  7:
+    icon:
+      material: PLAYER_HEAD
+      texture: "98c8f82ccf8d2acb79008e17834002e8dc56e732ea89cc1db3bde4206658ef7d"
+      name: "<yellow><bold>Day <day></bold> <gray>• Weekly Finale"
+      lore: ["<gray>3 Diamonds", "<gray>12 Experience Levels"]
+    items:
+      - material: DIAMOND
+        amount: 3
+        name: "<aqua>Weekly Diamond"
+        lore: ["<gray>Plexon DailyRewards • Day <day>"]
+    experience: {points: 0, levels: 12}
+    commands: []
+    claim-message: "<prefix><gradient:#46d3ff:#8b5cf6>You completed the Default weekly cycle!</gradient>"
+    sound: "ui.toast.challenge_complete"

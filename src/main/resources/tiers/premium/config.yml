@@ -1,0 +1,124 @@
+# Folder name is the tier ID: "premium"
+enabled: true
+priority: 200
+display-name: "<gradient:#fff176:#f59e0b><bold>Premium Rewards</bold></gradient>"
+
+eligibility:
+  groups: [premium, premiumplus]
+  worlds: []
+  permission: ""
+
+calendar:
+  timezone: ""
+  reset-hour: -1
+  reset-on-missed-day: false
+  cycle-after-last-day: true
+
+gui:
+  title: "<dark_gray>Daily Rewards <gray>• <gold>Premium"
+  menu-icon:
+    material: PLAYER_HEAD
+    texture: "a37a35522f67b2af92345592846b702b9afb9d7c8dbad5ea150673c9e44de3"
+    name: "<gradient:#fff176:#f59e0b><bold>Premium Rewards</bold></gradient>"
+    lore: ["<gray>The highest default reward track."]
+
+rewards:
+  1:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<gold><bold>Premium Day <day></bold> <gray>• Explorer Pack"
+      lore: ["<gray>32 Golden Carrots", "<gray>16 Ender Pearls"]
+    items:
+      - {material: GOLDEN_CARROT, amount: 32}
+      - {material: ENDER_PEARL, amount: 16}
+    experience: {points: 100, levels: 0}
+    commands: []
+    claim-message: ""
+    sound: "entity.player.levelup"
+
+  2:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<gold><bold>Premium Day <day></bold> <gray>• Mineral Cache"
+      lore: ["<gray>32 Gold Ingots", "<gray>8 Diamonds"]
+    items:
+      - {material: GOLD_INGOT, amount: 32}
+      - {material: DIAMOND, amount: 8}
+    experience: {points: 0, levels: 5}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  3:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<gold><bold>Premium Day <day></bold> <gray>• Ocean Pack"
+      lore: ["<gray>1 Heart of the Sea", "<gray>16 Prismarine Crystals"]
+    items:
+      - {material: HEART_OF_THE_SEA, amount: 1}
+      - {material: PRISMARINE_CRYSTALS, amount: 16}
+    experience: {points: 0, levels: 7}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  4:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<gold><bold>Premium Day <day></bold> <gray>• Nether Pack"
+      lore: ["<gray>4 Ancient Debris", "<gray>16 Blaze Rods"]
+    items:
+      - {material: ANCIENT_DEBRIS, amount: 4}
+      - {material: BLAZE_ROD, amount: 16}
+    experience: {points: 0, levels: 10}
+    commands: []
+    claim-message: ""
+    sound: "block.respawn_anchor.charge"
+
+  5:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<gold><bold>Premium Day <day></bold> <gray>• Enchanter Pack"
+      lore: ["<gray>24 Lapis Lazuli", "<gray>16 Experience Levels"]
+    items:
+      - {material: LAPIS_LAZULI, amount: 24}
+    experience: {points: 0, levels: 16}
+    commands: []
+    claim-message: ""
+    sound: "block.enchantment_table.use"
+
+  6:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<gold><bold>Premium Day <day></bold> <gray>• Netherite Cache"
+      lore: ["<gray>1 Netherite Ingot", "<gray>20 Experience Levels"]
+    items:
+      - {material: NETHERITE_INGOT, amount: 1}
+    experience: {points: 0, levels: 20}
+    commands: []
+    claim-message: ""
+    sound: "block.enchantment_table.use"
+
+  7:
+    icon:
+      material: PLAYER_HEAD
+      texture: "98c8f82ccf8d2acb79008e17834002e8dc56e732ea89cc1db3bde4206658ef7d"
+      name: "<yellow><bold>Premium Day <day></bold> <gray>• Grand Finale"
+      lore: ["<gray>12 Diamonds", "<gray>1 Netherite Upgrade", "<gray>1 Totem of Undying"]
+    items:
+      - {material: DIAMOND, amount: 12}
+      - {material: NETHERITE_UPGRADE_SMITHING_TEMPLATE, amount: 1}
+      - material: TOTEM_OF_UNDYING
+        amount: 1
+        name: "<gradient:#fff176:#f59e0b><bold>Premium Weekly Totem</bold></gradient>"
+        lore: ["<gray>Plexon DailyRewards • Day <day>"]
+    experience: {points: 0, levels: 25}
+    commands: []
+    claim-message: "<prefix><gradient:#fff176:#f59e0b>You completed the Premium weekly cycle!</gradient>"
+    sound: "ui.toast.challenge_complete"

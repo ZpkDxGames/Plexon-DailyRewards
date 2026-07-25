@@ -1,0 +1,123 @@
+# Folder name is the tier ID: "vip"
+enabled: true
+priority: 100
+display-name: "<gradient:#f5f5f5:#8f9aa6><bold>VIP Rewards</bold></gradient>"
+
+eligibility:
+  groups: [vip, vipplus]
+  worlds: []
+  permission: ""
+
+calendar:
+  timezone: ""
+  reset-hour: -1
+  reset-on-missed-day: false
+  cycle-after-last-day: true
+
+gui:
+  title: "<dark_gray>Daily Rewards <gray>• <white>VIP"
+  menu-icon:
+    material: PLAYER_HEAD
+    texture: "ebdf8d53bdb932c223c627bbb8c1e0c5e351a616cd8056929c66e6dce44433db"
+    name: "<gradient:#f5f5f5:#8f9aa6><bold>VIP Rewards</bold></gradient>"
+    lore: ["<gray>Enhanced rewards for the VIP group."]
+
+rewards:
+  1:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<white><bold>VIP Day <day></bold> <gray>• Travel Pack"
+      lore: ["<gray>16 Cooked Beef", "<gray>8 Ender Pearls"]
+    items:
+      - {material: COOKED_BEEF, amount: 16}
+      - {material: ENDER_PEARL, amount: 8}
+    experience: {points: 50, levels: 0}
+    commands: []
+    claim-message: ""
+    sound: "entity.player.levelup"
+
+  2:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<white><bold>VIP Day <day></bold> <gray>• Resource Pack"
+      lore: ["<gray>24 Iron Ingots", "<gray>12 Gold Ingots"]
+    items:
+      - {material: IRON_INGOT, amount: 24}
+      - {material: GOLD_INGOT, amount: 12}
+    experience: {points: 0, levels: 3}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  3:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<white><bold>VIP Day <day></bold> <gray>• Builder Pack"
+      lore: ["<gray>32 Quartz Blocks", "<gray>16 Sea Lanterns"]
+    items:
+      - {material: QUARTZ_BLOCK, amount: 32}
+      - {material: SEA_LANTERN, amount: 16}
+    experience: {points: 0, levels: 4}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  4:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<white><bold>VIP Day <day></bold> <gray>• Brewing Pack"
+      lore: ["<gray>8 Blaze Rods", "<gray>8 Ghast Tears"]
+    items:
+      - {material: BLAZE_ROD, amount: 8}
+      - {material: GHAST_TEAR, amount: 8}
+    experience: {points: 0, levels: 5}
+    commands: []
+    claim-message: ""
+    sound: "block.brewing_stand.brew"
+
+  5:
+    icon:
+      material: PLAYER_HEAD
+      texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+      name: "<white><bold>VIP Day <day></bold> <gray>• Emerald Cache"
+      lore: ["<gray>18 Emeralds", "<gray>8 Experience Levels"]
+    items:
+      - {material: EMERALD, amount: 18}
+    experience: {points: 0, levels: 8}
+    commands: []
+    claim-message: ""
+    sound: "entity.experience_orb.pickup"
+
+  6:
+    icon:
+      material: PLAYER_HEAD
+      texture: "a03bd00421729cd635cd3b48243430ad47cf707018a5916ff59549d5ecd6f879"
+      name: "<white><bold>VIP Day <day></bold> <gray>• Ancient Cache"
+      lore: ["<gray>2 Ancient Debris", "<gray>10 Experience Levels"]
+    items:
+      - {material: ANCIENT_DEBRIS, amount: 2}
+    experience: {points: 0, levels: 10}
+    commands: []
+    claim-message: ""
+    sound: "block.enchantment_table.use"
+
+  7:
+    icon:
+      material: PLAYER_HEAD
+      texture: "98c8f82ccf8d2acb79008e17834002e8dc56e732ea89cc1db3bde4206658ef7d"
+      name: "<aqua><bold>VIP Day <day></bold> <gray>• Weekly Finale"
+      lore: ["<gray>6 Diamonds", "<gray>1 Totem of Undying"]
+    items:
+      - {material: DIAMOND, amount: 6}
+      - material: TOTEM_OF_UNDYING
+        amount: 1
+        name: "<gradient:#f5f5f5:#8f9aa6><bold>VIP Weekly Totem</bold></gradient>"
+        lore: ["<gray>Plexon DailyRewards • Day <day>"]
+    experience: {points: 0, levels: 15}
+    commands: []
+    claim-message: "<prefix><gradient:#f5f5f5:#8f9aa6>You completed the VIP weekly cycle!</gradient>"
+    sound: "ui.toast.challenge_complete"

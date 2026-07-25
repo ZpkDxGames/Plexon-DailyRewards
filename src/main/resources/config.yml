@@ -1,0 +1,198 @@
+# Plexon DailyRewards 1.0.0
+# MiniMessage formatting: https://docs.papermc.io/adventure/minimessage/format/
+# Every tier has its own file at tiers/<tier-id>/config.yml.
+
+config-version: 1
+
+settings:
+  # Used unless a tier overrides calendar.timezone.
+  # Use a valid ZoneId such as UTC, America/Sao_Paulo, or Europe/London.
+  timezone: "UTC"
+  # The new rewards day begins at this hour (0-23) in the selected time zone.
+  reset-hour: 0
+  # DROP safely drops direct item rewards when the inventory is full.
+  # CANCEL refuses the claim until the player has enough inventory space.
+  inventory-overflow: "DROP"
+  join-notification:
+    enabled: true
+    delay-ticks: 40
+    auto-open-gui: false
+
+tier-selection:
+  # GROUP, PERMISSION, WORLD, GROUP_OR_WORLD, or GROUP_AND_WORLD.
+  mode: "GROUP"
+  # HIGHEST_ONLY displays the matching tier with the greatest priority.
+  # ALL_ELIGIBLE lets players browse and claim every matching tier independently.
+  access-mode: "HIGHEST_ONLY"
+  fallback-tier: "default"
+  cache-seconds: 5
+  group-resolution:
+    # The first available provider wins. VAULT and LUCKPERMS are optional.
+    providers: [VAULT, LUCKPERMS, PERMISSION]
+    # PERMISSION resolves a group from plexondailyrewards.group.<group>.
+    permission-prefix: "plexondailyrewards.group."
+    fallback-group: "default"
+
+storage:
+  file: "data/claims.csv"
+  # A force(false) call is performed after every claim on the async storage thread.
+  fsync-each-claim: true
+  # Superseded append-only rows before an atomic snapshot compaction.
+  compaction-threshold-updates: 10000
+  shutdown-wait-seconds: 10
+
+gui:
+  rows: 6
+  # Day icons are paginated through these slots.
+  day-slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43]
+  background:
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+  buttons:
+    previous-page:
+      slot: 48
+      material: ARROW
+      name: "<yellow>Previous page"
+      lore: ["<gray>Page <page>/<pages>"]
+    next-page:
+      slot: 50
+      material: ARROW
+      name: "<yellow>Next page"
+      lore: ["<gray>Page <page>/<pages>"]
+    previous-tier:
+      slot: 45
+      material: PLAYER_HEAD
+      texture: "8199b5ee320e7997d91bb5f8665f3d32ae4920e03c6b3d9b7eeca697119997"
+      name: "<aqua>Previous tier"
+      lore: ["<gray>Browse another eligible reward track."]
+    next-tier:
+      slot: 53
+      material: PLAYER_HEAD
+      texture: "8199b5ee320e7997d91bb5f8665f3d32ae4920e03c6b3d9b7eeca697119997"
+      name: "<aqua>Next tier"
+      lore: ["<gray>Browse another eligible reward track."]
+    author:
+      slot: 49
+      material: PLAYER_HEAD
+      profile-name: "ZpkDxGames"
+      name: "<gradient:#f59e0b:#8b5cf6><bold>About Plexon DailyRewards</bold></gradient>"
+      lore:
+        - "<gray>Created by <white>ZpkDxGames</white>"
+        - "<yellow>Click for plugin and author information."
+  status:
+    available:
+      # Empty preserves the custom texture from the tier's reward icon.
+      texture: ""
+      name-suffix: " <green>✔ Available"
+      lore:
+        - ""
+        - "<green><bold>CLICK TO CLAIM</bold>"
+      glow: true
+    claimed:
+      texture: "a79a5c95ee17abfef45c8dc224189964944d560f19a44f19f8a46aef3fee4756"
+      name-suffix: " <green>✔ Claimed"
+      lore:
+        - ""
+        - "<green>Already claimed in this cycle."
+      glow: false
+    locked:
+      texture: "8199b5ee320e7997d91bb5f8665f3d32ae4920e03c6b3d9b7eeca697119997"
+      name-suffix: " <red>✘ Locked"
+      lore:
+        - ""
+        - "<gray>Claim the earlier days first."
+      glow: false
+    waiting:
+      texture: "a79a5c95ee17abfef45c8dc224189964944d560f19a44f19f8a46aef3fee4756"
+      name-suffix: " <yellow>⌛ Tomorrow"
+      lore:
+        - ""
+        - "<yellow>Your reward for today is already claimed."
+      glow: false
+
+author-page:
+  title: "<dark_gray>About Plexon DailyRewards"
+  rows: 3
+  author:
+    slot: 11
+    material: PLAYER_HEAD
+    profile-name: "ZpkDxGames"
+    name: "<gradient:#f59e0b:#8b5cf6><bold>ZpkDxGames</bold></gradient>"
+    lore:
+      - "<gray>Creator of Plexon DailyRewards,"
+      - "<gray>PlexonBackpacks, PlexonChats,"
+      - "<gray>and GhostBlocks."
+      - ""
+      - "<yellow>Click to receive the GitHub link."
+  plugin:
+    slot: 13
+    material: BOOK
+    name: "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards</bold></gradient>"
+    lore:
+      - "<gray>Version: <white><version>"
+      - "<gray>Platform: <white>Paper 26.2"
+      - ""
+      - "<gray>Tiered, world-aware and designed"
+      - "<gray>for busy production servers."
+  github:
+    slot: 15
+    material: PLAYER_HEAD
+    texture: "7ba3be83ed47502fb1a141d3a785ff96f2856ef3862233854405dbf8dabe427"
+    name: "<aqua><underlined>github.com/ZpkDxGames</underlined>"
+    lore:
+      - "<yellow>Click to receive a clickable link."
+  back:
+    slot: 22
+    material: ARROW
+    name: "<yellow>Back"
+
+admin-gui:
+  title: "<dark_gray>Plexon DailyRewards Admin"
+  rows: 6
+  tier-slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43]
+  tier-lore:
+    - ""
+    - "<gray>ID: <white><tier>"
+    - "<gray>Priority: <white><priority>"
+    - "<gray>Days: <white><days>"
+    - "<gray>Groups: <white><groups>"
+    - "<gray>Worlds: <white><worlds>"
+    - ""
+    - "<yellow>Left-click to preview."
+
+messages:
+  prefix: "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards</bold></gradient> <dark_gray>»</dark_gray> "
+  no-permission: "<prefix><red>You do not have permission to do that."
+  players-only: "<prefix><red>Only players can use this command."
+  no-eligible-tier: "<prefix><red>No daily-reward tier matches your current group, permissions, or world."
+  invalid-tier: "<prefix><red>Unknown tier <white><tier></white>."
+  invalid-day: "<prefix><red>Day must be between <white>1</white> and <white><days></white>."
+  player-not-found: "<prefix><red>Player <white><player></white> is not online."
+  already-claimed: "<prefix><yellow>You already claimed today's <white><tier></white> reward."
+  claim-pending: "<prefix><yellow>Your claim is already being securely saved."
+  claim-success: "<prefix><green>Claimed <white><tier></white> Day <white><day></white>!"
+  cycle-complete: "<prefix><green>You completed the <white><tier></white> reward track."
+  claim-storage-failed: "<prefix><red>Your claim could not be saved, so no reward was issued. Please try again."
+  inventory-full: "<prefix><yellow>Make enough inventory space before claiming this reward."
+  overflow-dropped: "<prefix><yellow>Your inventory was full, so overflow rewards were dropped at your feet."
+  joined-available: "<prefix><green>Your <white><tier></white> Day <white><day></white> reward is ready! <click:run_command:'/dailyrewards'><hover:show_text:'<yellow>Open rewards'><aqua><underlined>Open rewards</underlined></aqua></hover></click>"
+  reset-success: "<prefix><green>Reset <white><player></white>'s progress for <white><tier></white>."
+  force-success: "<prefix><green>Force-claimed <white><tier></white> Day <white><day></white> for <white><player></white>."
+  reloaded: "<prefix><green>Reloaded the root configuration and <white><tiers></white> tier(s)."
+  reload-failed: "<prefix><red>Reload failed. The previous valid configuration is still active; check the console."
+  saved: "<prefix><green>Reward data was compacted and saved."
+  save-failed: "<prefix><red>Reward data could not be compacted; check the console."
+  author-link: "<prefix><gradient:#f59e0b:#8b5cf6>Created by ZpkDxGames</gradient> <dark_gray>—</dark_gray> <click:open_url:'https://github.com/ZpkDxGames'><hover:show_text:'<yellow>Open GitHub'><aqua><underlined>github.com/ZpkDxGames</underlined></aqua></hover></click>"
+  status: "<prefix><gray>Tier: <white><tier></white> | Next day: <white><day></white> | Streak: <white><streak></white> | Claimed today: <white><claimed_today></white>"
+  help:
+    - "<gradient:#46d3ff:#8b5cf6><bold>Plexon DailyRewards</bold></gradient>"
+    - "<gray>/dailyrewards <white>— Open your rewards"
+    - "<gray>/dailyrewards claim <white>— Claim today's reward"
+    - "<gray>/dailyrewards status <white>— View your progress"
+    - "<gray>/dailyrewards info <white>— About the plugin and author"
+    - "<gray>/dailyrewards admin <white>— Admin tier browser"
+    - "<gray>/dailyrewards preview <tier> <white>— Preview a tier"
+    - "<gray>/dailyrewards forceclaim <player> [tier] [day] <white>— Force a claim"
+    - "<gray>/dailyrewards reset <player> [tier|all] <white>— Reset progress"
+    - "<gray>/dailyrewards reload <white>— Reload all configuration"
+    - "<gray>/dailyrewards save <white>— Compact stored claim data"

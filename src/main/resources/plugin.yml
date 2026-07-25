@@ -1,0 +1,58 @@
+name: PlexonDailyRewards
+version: '1.0.0'
+main: com.zpkdxgames.plexondailyrewards.PlexonDailyRewardsPlugin
+description: Customizable tier- and world-aware daily rewards for Paper servers.
+author: ZpkDxGames
+website: https://github.com/ZpkDxGames
+api-version: '26.2'
+softdepend: [Vault, LuckPerms]
+
+commands:
+  dailyrewards:
+    description: Open and administer Plexon DailyRewards.
+    usage: /dailyrewards [open|claim|status|info|admin|preview|forceclaim|reset|reload|save]
+    aliases: [dailyreward, drewards, rewards]
+    permission: plexondailyrewards.use
+
+permissions:
+  plexondailyrewards.use:
+    description: Open the daily rewards GUI and claim eligible rewards.
+    default: true
+  plexondailyrewards.status:
+    description: View your own reward status.
+    default: true
+  plexondailyrewards.info:
+    description: Open the author and plugin information page.
+    default: true
+  plexondailyrewards.admin-gui:
+    description: Open the administrative tier browser.
+    default: op
+  plexondailyrewards.preview:
+    description: Preview any configured tier.
+    default: op
+  plexondailyrewards.forceclaim:
+    description: Force a reward claim for an online player.
+    default: op
+  plexondailyrewards.reset:
+    description: Reset a player's reward progress.
+    default: op
+  plexondailyrewards.reload:
+    description: Reload the root configuration and every tier.
+    default: op
+  plexondailyrewards.save:
+    description: Compact and durably save reward data.
+    default: op
+  plexondailyrewards.bypass-tier:
+    description: Bypass tier eligibility checks.
+    default: op
+  plexondailyrewards.admin:
+    description: Grants all Plexon DailyRewards administration permissions.
+    default: op
+    children:
+      plexondailyrewards.admin-gui: true
+      plexondailyrewards.preview: true
+      plexondailyrewards.forceclaim: true
+      plexondailyrewards.reset: true
+      plexondailyrewards.reload: true
+      plexondailyrewards.save: true
+      plexondailyrewards.bypass-tier: true
